@@ -119,9 +119,10 @@ it('fails closed on every local gap', function (?Closure $arrange, array $config
     'no sequences table' => [SequenceFixtures::rollback(...), [], ReadinessCheck::Sequences, [
         [ReadinessStatus::Failed, 'readiness.sequences_table_missing', 'efatura.database.sequences_table'],
     ]],
-    'a sequences table without the environment column' => [function (): void {
+    'a sequences table from before the environment and seeded columns' => [function (): void {
         SequenceFixtures::rollback();
         Schema::create('efatura_sequences', function (Blueprint $table): void {
+            $table->unsignedTinyInteger('environment');
             $table->char('emitter_tax_id', 9);
             $table->unsignedSmallInteger('fiscal_year');
             $table->unsignedInteger('current_number')->default(0);

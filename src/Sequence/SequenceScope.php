@@ -52,21 +52,23 @@ final readonly class SequenceScope
         return $number;
     }
 
-    public function continued(int $current, int $number): int
+    public function continues(int $current, int $seeded, int $number): bool
     {
         if ($number < 0 || $number > Fiscal::MAX_DOCUMENT_NUMBER) {
             throw SequenceException::outOfRange($this, $number);
         }
 
-        if ($number < $current) {
-            throw SequenceException::lowered($this, $current, $number);
+        if ($current === $seeded) {
+            return true;
         }
 
-        if ($current > 0 && $number > $current) {
-            throw SequenceException::alreadyUsed($this, $current, $number);
+        if ($number === $current) {
+            return false;
         }
 
-        return $number;
+        throw $number < $current
+            ? SequenceException::lowered($this, $current, $number)
+            : SequenceException::alreadyUsed($this, $current, $number);
     }
 
     /**

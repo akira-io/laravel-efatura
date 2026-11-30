@@ -26,6 +26,8 @@ final readonly class LocalChecks
 
     private const string CA_BUNDLE = 'efatura.certificates.ca_bundle_path';
 
+    private const array SEQUENCE_COLUMNS = ['environment', 'seeded_number'];
+
     public function __construct(
         private LoadRoutesConfig $routes,
         private CertificateLoader $certificates,
@@ -105,9 +107,9 @@ final readonly class LocalChecks
         $table      = $config->database->sequencesTable;
 
         return [match (true) {
-            $schema === null || ! $schema->hasTable($table) => $this->sequencesFailed('readiness.sequences_table_missing'),
-            ! $schema->hasColumn($table, 'environment')     => $this->sequencesFailed('readiness.sequences_table_outdated'),
-            default                                         => ReadinessResult::passed(ReadinessCheck::Sequences, 'readiness.sequences_table_present'),
+            $schema === null || ! $schema->hasTable($table)       => $this->sequencesFailed('readiness.sequences_table_missing'),
+            ! $schema->hasColumns($table, self::SEQUENCE_COLUMNS) => $this->sequencesFailed('readiness.sequences_table_outdated'),
+            default                                               => ReadinessResult::passed(ReadinessCheck::Sequences, 'readiness.sequences_table_present'),
         }];
     }
 

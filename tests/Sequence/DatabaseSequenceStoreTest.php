@@ -47,6 +47,7 @@ it('stores the scope, the last number and the reservation time', function (): vo
         'led_code'           => 1,
         'document_type_code' => 1,
         'current_number'     => 2,
+        'seeded_number'      => 0,
         'created_at'         => '2026-10-02 12:00:00',
         'updated_at'         => '2026-10-02 12:05:00',
     ]);
@@ -162,6 +163,28 @@ it('refuses to move a used counter forward, which would leave a gap', function (
             ->and($exception->retryable)->toBeFalse()
             ->and($exception->context)->toMatchArray(['currentNumber' => 1, 'number' => 40]);
     })->and(DB::table('efatura_sequences')->value('current_number'))->toBe(1);
+});
+
+it('corrects a mistaken seed until the counter reserves a number', function (): void {
+    S::migrate();
+    $store = resolve(SequenceStore::class);
+    $store->continueAfter(S::scope(), 1804);
+    $store->continueAfter(S::scope(), 1840);
+    $store->continueAfter(S::scope(), 1830);
+
+    expect($store->next(S::scope()))->toBe(1831)
+        ->and(fn () => $store->continueAfter(S::scope(), 1840))->toThrow(SequenceException::class, 'sequence.already_used');
+});
+
+it('keeps a used counter locked when given the number it already holds', function (): void {
+    S::migrate();
+    $store = resolve(SequenceStore::class);
+    $store->next(S::scope());
+    $store->next(S::scope());
+    $store->continueAfter(S::scope(), 2);
+
+    expect(fn () => $store->continueAfter(S::scope(), 10))->toThrow(SequenceException::class, 'sequence.already_used')
+        ->and(DB::table('efatura_sequences')->first(['current_number', 'seeded_number']))->toEqual((object) ['current_number' => 2, 'seeded_number' => 0]);
 });
 
 it('accepts zero as the starting point of an unused counter', function (): void {

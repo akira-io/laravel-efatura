@@ -29,14 +29,18 @@ final readonly class DatabaseSequenceStore implements SequenceStore
         return $this->atomically($scope, function (ConnectionInterface $connection) use ($scope): int {
             $this->claim($connection, $scope)->increment('current_number');
 
-            return $scope->allocated($this->current($connection, $scope));
+            return $scope->allocated($this->counter($connection, $scope, 'current_number'));
         });
     }
 
     public function continueAfter(SequenceScope $scope, int $number): void
     {
         $this->atomically($scope, function (ConnectionInterface $connection) use ($scope, $number): int {
-            $this->claim($connection, $scope)->update(['current_number' => $scope->continued($this->current($connection, $scope), $number)]);
+            $row     = $this->claim($connection, $scope);
+            $current = $this->counter($connection, $scope, 'current_number');
+            if ($scope->continues($current, $this->counter($connection, $scope, 'seeded_number'), $number)) {
+                $row->update(['current_number' => $number, 'seeded_number' => $number]);
+            }
 
             return $number;
         });
@@ -69,9 +73,9 @@ final readonly class DatabaseSequenceStore implements SequenceStore
         return $table->where($this->key($scope));
     }
 
-    private function current(ConnectionInterface $connection, SequenceScope $scope): int
+    private function counter(ConnectionInterface $connection, SequenceScope $scope, string $column): int
     {
-        $number = $connection->table($this->config->sequencesTable)->where($this->key($scope))->value('current_number');
+        $number = $connection->table($this->config->sequencesTable)->where($this->key($scope))->value($column);
 
         return is_numeric($number) ? (int) $number : throw SequenceException::unavailable($scope);
     }

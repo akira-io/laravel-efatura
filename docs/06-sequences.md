@@ -63,14 +63,16 @@ package replaces. It runs like `next()`: one short transaction that writes the
 scope row before reading it, refused inside a transaction of its connection
 (`sequence.inside_transaction`).
 
-Setting the number the counter already holds changes nothing, so a retried
-setup is safe. A number below the counter fails with `SequenceException`
-`sequence.lowered` (`currentNumber` and `number` in `context`) and leaves the
-counter as it is: lowering it would hand out numbers already issued. Once the
-counter has handed out a number, a higher one fails with `sequence.already_used`
-(same `context`): skipping ahead would leave a gap in a numbering that has to be
-continuous. A number
-below 0 or above 999 999 999 fails with `sequence.out_of_range`. Exceptions of
+The table remembers the number last set this way (`seeded_number`). Until the
+scope reserves a number after it, `continueAfter()` accepts any number in range,
+so a mistyped seed is corrected by calling it again. Once a number has been
+reserved, the counter is locked: the number it already holds changes nothing, so
+a retried setup is safe; a lower one fails with `SequenceException`
+`sequence.lowered` (`currentNumber` and `number` in `context`), because it would
+hand out numbers already issued; a higher one fails with `sequence.already_used`
+(same `context`), because skipping ahead would leave a gap in a numbering that
+has to be continuous. A number below 0 or above 999 999 999 fails with
+`sequence.out_of_range`. Exceptions of
 the store carry the scope as `environment`, `emitterTaxId`, `fiscalYear`,
 `ledCode` and `documentTypeCode` in `context`.
 
@@ -133,8 +135,8 @@ php artisan vendor:publish --tag=efatura-migrations
 migration reads `efatura.database.connection` and
 `efatura.database.sequences_table` when it runs, so set them first. The table
 has `environment` (the repository code), `emitter_tax_id` (`char(9)`),
-`fiscal_year`, `led_code`, `document_type_code`, `current_number` (default 0)
-and timestamps, with the five scope columns as its primary key. Then run `php artisan migrate`.
+`fiscal_year`, `led_code`, `document_type_code`, `current_number` and
+`seeded_number` (both default 0) and timestamps, with the five scope columns as its primary key. Then run `php artisan migrate`.
 
 Rolling the migration back drops the table only while it is empty. A table that
 still holds counters makes the rollback fail with `DefinitionException`
@@ -142,10 +144,10 @@ still holds counters makes the rollback fail with `DefinitionException`
 restart every scope at 1 and hand out numbers already issued. Drop it by hand
 when the counters are no longer needed.
 
-### Upgrading a table without `environment`
+### Upgrading an older table
 
 A table created before counters were kept per repository has no `environment`
-column; `vendor:publish` skips the migration already there, every reservation
+and no `seeded_number` column; `vendor:publish` skips the migration already there, every reservation
 fails with `sequence.unavailable`, and readiness reports
 `readiness.sequences_table_outdated`. Never drop and recreate it: the counters
 would restart at 1. Move them into a new table instead, in a migration of the
@@ -153,29 +155,35 @@ application, giving the existing rows the repository code they were issued
 against (1 production, 2 homologation, 3 test):
 
 ```php
-Schema::rename('efatura_sequences', 'efatura_sequences_previous');
+$schema = Schema::connection(config('efatura.database.connection'));
+$table  = config('efatura.database.sequences_table');
+$schema->rename($table, $table . '_previous');
 
-Schema::create('efatura_sequences', function (Blueprint $table): void {
+$schema->create($table, function (Blueprint $table): void {
     $table->unsignedTinyInteger('environment');
     $table->char('emitter_tax_id', 9);
     $table->unsignedSmallInteger('fiscal_year');
     $table->unsignedInteger('led_code');
     $table->unsignedSmallInteger('document_type_code');
     $table->unsignedBigInteger('current_number')->default(0);
+    $table->unsignedBigInteger('seeded_number')->default(0);
     $table->timestamps();
     $table->primary(['environment', 'emitter_tax_id', 'fiscal_year', 'led_code', 'document_type_code']);
 });
 
-DB::table('efatura_sequences')->insertUsing(
+$database = DB::connection(config('efatura.database.connection'));
+$database->table($table)->insertUsing(
     ['environment', 'emitter_tax_id', 'fiscal_year', 'led_code', 'document_type_code', 'current_number', 'created_at', 'updated_at'],
-    DB::table('efatura_sequences_previous')->selectRaw('1, emitter_tax_id, fiscal_year, led_code, document_type_code, current_number, created_at, updated_at'),
+    $database->table($table . '_previous')
+        ->selectRaw('1, emitter_tax_id, fiscal_year, led_code, document_type_code, current_number, created_at, updated_at'),
 );
 
-Schema::drop('efatura_sequences_previous');
+$schema->drop($table . '_previous');
 ```
 
-Run it with no issuance in flight, on the connection and table named by
-`efatura.database.connection` and `efatura.database.sequences_table`. An
+The copied counters keep `seeded_number` at 0, so every counter already in use
+stays locked. Run it with no issuance in flight. A table that already has
+`environment` only needs the `seeded_number` column added with default 0. An
 application with few scopes can instead create the new table and seed each scope
 with `continueAfter()`.
 
