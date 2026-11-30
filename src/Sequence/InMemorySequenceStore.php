@@ -23,6 +23,6 @@ final class InMemorySequenceStore implements SequenceStore
 
     public function continueAfter(SequenceScope $scope, int $number): void
     {
-        $this->numbers[$scope->key()] = $number;
+        $this->numbers[$scope->key()] = $scope->continued($this->current($scope), $number);
     }
 }

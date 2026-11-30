@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Akira\Efatura\Sequence;
 
 use Akira\Efatura\Data\DocumentData;
+use Akira\Efatura\Enums\Environment;
 
 final readonly class NumberedDocument
 {
@@ -12,6 +13,7 @@ final readonly class NumberedDocument
         public DocumentData $document,
         public string $iud,
         public bool $allocated,
+        public Environment $repository,
     ) {}
 
     /**
@@ -19,15 +21,10 @@ final readonly class NumberedDocument
      */
     public function context(): array
     {
-        $scope = SequenceScope::forDocument($this->document);
-
         return [
-            'documentNumber'   => $this->document->header->documentNumber,
-            'iud'              => $this->iud,
-            'emitterTaxId'     => $scope->emitterTaxId,
-            'fiscalYear'       => $scope->year,
-            'ledCode'          => $scope->ledCode,
-            'documentTypeCode' => $scope->documentType->code(),
+            'documentNumber' => $this->document->header->documentNumber,
+            'iud'            => $this->iud,
+            ...SequenceScope::forDocument($this->document, $this->repository)->context(),
         ];
     }
 }

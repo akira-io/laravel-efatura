@@ -113,7 +113,9 @@ the original XML again.
 | --- | --- | --- |
 | `sequence.inside_transaction` | A reservation (or `PrepareDocumentAction`) ran while its connection was inside a transaction | Prepare before opening a transaction on that connection, or set `EFATURA_DATABASE_CONNECTION` to a connection of its own; in tests bind `InMemorySequenceStore` or keep that connection out of `$connectionsToTransact` |
 | `sequence.unavailable` | A database failure, or a lock still held after 5 attempts; `retryable` is true | Retry; on SQLite shared by several workers, set a `busy_timeout`. A failure during `COMMIT` may leave a gap, which an UDN event closes |
-| `sequence.exhausted` | The counter of that scope reached 999 999 999 | No further number exists for that emitter, year, LED and document type |
+| `sequence.exhausted` | The counter of that scope reached 999 999 999 | No further number exists for that repository, emitter, year, LED and document type |
+| `sequence.lowered` | `continueAfter()` was given a number below the counter; `currentNumber` and `number` in `context` | The counter already handed out higher numbers; pass a number at or above `currentNumber` |
+| `sequence.out_of_range` | `continueAfter()` was given a number below 0 or above 999 999 999 | Pass the last number the previous system used, within the fiscal range |
 
 A missing table shows up as `readiness.sequences_table_missing`; see below.
 

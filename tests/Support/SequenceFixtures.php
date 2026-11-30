@@ -7,6 +7,7 @@ namespace Akira\Efatura\Tests\Support;
 use Akira\Efatura\Configuration\EfaturaConfig;
 use Akira\Efatura\Data\ElectronicInvoiceData;
 use Akira\Efatura\Enums\DocumentType;
+use Akira\Efatura\Enums\Environment;
 use Akira\Efatura\Sequence\SequenceScope;
 use Akira\Efatura\Tests\Support\DocumentFixtures as F;
 use Illuminate\Filesystem\Filesystem;
@@ -22,8 +23,9 @@ final class SequenceFixtures
         int $year = 2026,
         int $ledCode = 1,
         DocumentType $documentType = DocumentType::Invoice,
+        Environment $environment = Environment::Test,
     ): SequenceScope {
-        return new SequenceScope($emitterTaxId, $year, $ledCode, $documentType);
+        return new SequenceScope($emitterTaxId, $year, $ledCode, $documentType, $environment);
     }
 
     /**
@@ -36,6 +38,7 @@ final class SequenceFixtures
             'another year'          => [self::scope(year: 2027)],
             'another led'           => [self::scope(ledCode: 2)],
             'another document type' => [self::scope(documentType: DocumentType::Receipt)],
+            'another environment'   => [self::scope(environment: Environment::Production)],
         ];
     }
 

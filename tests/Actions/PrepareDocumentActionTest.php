@@ -115,11 +115,11 @@ it('reports the consumed number and iud when preparation fails after the reserva
                     ->and($exception->getMessage())->toBe('preparation.failed_after_allocation')
                     ->and($previous)->toBeInstanceOf(ValidationException::class)
                     ->and(array_keys($previous instanceof ValidationException ? $previous->errors() : []))->toBe(['header.serie'])
-                    ->and(array_keys($exception->context))->toBe(['documentNumber', 'iud', 'emitterTaxId', 'fiscalYear', 'ledCode', 'documentTypeCode'])
+                    ->and(array_keys($exception->context))->toBe(['documentNumber', 'iud', 'environment', 'emitterTaxId', 'fiscalYear', 'ledCode', 'documentTypeCode'])
                     ->and($exception->context['documentNumber'])->toBe(1)
                     ->and(resolve(ParseIudAction::class)->handle((string) $exception->context['iud'])->documentNumber)->toBe(1)
                     ->and(array_slice($exception->context, 2))
-                    ->toBe(['emitterTaxId' => '100200300', 'fiscalYear' => 2026, 'ledCode' => 1, 'documentTypeCode' => 1]);
+                    ->toBe(['environment' => 3, 'emitterTaxId' => '100200300', 'fiscalYear' => 2026, 'ledCode' => 1, 'documentTypeCode' => 1]);
 
                 foreach ($secrets as $secret) {
                     expect(implode("\n", $dumps))->not->toContain($secret);

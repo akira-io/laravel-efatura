@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Akira\Efatura\Contracts\SequenceStore;
+use Akira\Efatura\Enums\Environment;
 use Akira\Efatura\Exceptions\DefinitionException;
 use Akira\Efatura\Exceptions\SequenceException;
 use Akira\Efatura\Sequence\DatabaseSequenceStore;
@@ -40,6 +41,7 @@ it('stores the scope, the last number and the reservation time', function (): vo
     resolve(SequenceStore::class)->next(S::scope());
 
     expect((array) DB::table('efatura_sequences')->first())->toBe([
+        'environment'        => 3,
         'emitter_tax_id'     => '100200300',
         'fiscal_year'        => 2026,
         'led_code'           => 1,
@@ -69,9 +71,8 @@ it('inherits the default database connection when none is configured', function 
 
 it('allocates the last fiscal number and then refuses the scope without consuming it', function (): void {
     S::migrate();
-    DB::table('efatura_sequences')->insert(['emitter_tax_id' => '100200300', 'fiscal_year' => 2026, 'led_code' => 1, 'document_type_code' => 1,
-        'current_number'                                     => 999_999_998]);
     $store = resolve(SequenceStore::class);
+    $store->continueAfter(S::scope(), 999_999_998);
 
     expect($store->next(S::scope()))->toBe(999_999_999)
         ->and(fn (): int => $store->next(S::scope()))->toThrow(SequenceException::class, 'sequence.exhausted')
@@ -84,7 +85,7 @@ it('reports a missing table as a retryable outage without the sql', function ():
             ->and($exception->getMessage())->toBe('sequence.unavailable')
             ->and($exception->retryable)->toBeTrue()
             ->and($exception->getPrevious())->toBeInstanceOf(QueryException::class)
-            ->and($exception->context)->toBe(['emitterTaxId' => '100200300', 'fiscalYear' => 2026, 'ledCode' => 1, 'documentTypeCode' => 1]);
+            ->and($exception->context)->toBe(['environment' => 3, 'emitterTaxId' => '100200300', 'fiscalYear' => 2026, 'ledCode' => 1, 'documentTypeCode' => 1]);
     });
 });
 
@@ -97,7 +98,7 @@ it('refuses to reserve inside a transaction of its connection', function (): voi
             ->and($exception->getMessage())->toBe('sequence.inside_transaction')
             ->and($exception->retryable)->toBeFalse()
             ->and($exception->getPrevious())->toBeNull()
-            ->and($exception->context)->toBe(['emitterTaxId' => '100200300', 'fiscalYear' => 2026, 'ledCode' => 1, 'documentTypeCode' => 1]);
+            ->and($exception->context)->toBe(['environment' => 3, 'emitterTaxId' => '100200300', 'fiscalYear' => 2026, 'ledCode' => 1, 'documentTypeCode' => 1]);
     })->and(DB::table('efatura_sequences')->count())->toBe(0)
         ->and($store->next(S::scope()))->toBe(1);
 });
@@ -122,4 +123,48 @@ it('drops the sequence table when it is rolled back empty', function (): void {
     S::rollback();
 
     expect(Schema::hasTable('efatura_sequences'))->toBeFalse();
+});
+
+it('continues a scope after the last number of the previous system', function (): void {
+    S::migrate();
+    $store = resolve(SequenceStore::class);
+    $store->continueAfter(S::scope(), 120);
+    $store->continueAfter(S::scope(), 120);
+
+    expect($store->next(S::scope()))->toBe(121)
+        ->and($store->next(S::scope(environment: Environment::Production)))->toBe(1)
+        ->and(DB::table('efatura_sequences')->orderBy('environment')->pluck('current_number', 'environment')->all())->toBe([1 => 1, 3 => 121]);
+});
+
+it('refuses to lower a used counter and keeps it', function (): void {
+    S::migrate();
+    $store = resolve(SequenceStore::class);
+    $store->next(S::scope());
+    $store->next(S::scope());
+
+    expect(fn () => $store->continueAfter(S::scope(), 1))->toThrow(function (SequenceException $exception): void {
+        expect($exception->errorCode)->toBe('sequence.lowered')
+            ->and($exception->retryable)->toBeFalse()
+            ->and($exception->context)->toBe([
+                'environment'   => 3, 'emitterTaxId' => '100200300', 'fiscalYear' => 2026, 'ledCode' => 1, 'documentTypeCode' => 1,
+                'currentNumber' => 2, 'number' => 1,
+            ]);
+    })->and(DB::table('efatura_sequences')->value('current_number'))->toBe(2);
+});
+
+it('refuses a starting number outside the fiscal range', function (): void {
+    S::migrate();
+
+    expect(fn () => resolve(SequenceStore::class)->continueAfter(S::scope(), -1))->toThrow(SequenceException::class, 'sequence.out_of_range')
+        ->and(DB::table('efatura_sequences')->count())->toBe(0);
+});
+
+it('refuses to seed inside a transaction of its connection', function (): void {
+    S::migrate();
+
+    $store = resolve(SequenceStore::class);
+
+    expect(fn (): mixed => DB::transaction(fn (): mixed => $store->continueAfter(S::scope(), 3)))
+        ->toThrow(SequenceException::class, 'sequence.inside_transaction')
+        ->and(DB::table('efatura_sequences')->count())->toBe(0);
 });

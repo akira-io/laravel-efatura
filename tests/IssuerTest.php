@@ -9,10 +9,14 @@ use Akira\Efatura\Configuration\EfaturaConfig;
 use Akira\Efatura\Contracts\SequenceStore;
 use Akira\Efatura\EfaturaManager;
 use Akira\Efatura\Enums\ArtifactKind;
+use Akira\Efatura\Enums\DocumentType;
+use Akira\Efatura\Enums\Environment;
+use Akira\Efatura\Exceptions\SequenceException;
 use Akira\Efatura\Exceptions\StorageException;
 use Akira\Efatura\Facades\Efatura;
 use Akira\Efatura\Issuer;
 use Akira\Efatura\Sequence\InMemorySequenceStore;
+use Akira\Efatura\Sequence\SequenceScope;
 use Akira\Efatura\Testing\FakeTransport;
 use Akira\Efatura\Tests\Support\CertificateFixtures as C;
 use Akira\Efatura\Tests\Support\IssuerFixtures as I;
@@ -128,4 +132,16 @@ it('builds an issuer from a manager made without a container', function (): void
     $manager = new EfaturaManager(resolve(EfaturaConfig::class), resolve(ClockInterface::class), resolve(TransportResolver::class));
 
     expect($manager->forIssuer(I::config('second'))->prepare(I::invoice(I::SECOND))->signed->serialNumber)->toBe((string) hexdec(I::SECOND_SERIAL));
+});
+
+it('seeds the sequence of each issuer in its own scope', function (): void {
+    $second = Efatura::forIssuer(I::config('second', ['emitter' => ['led' => 1]]));
+    $scope  = $second->sequenceScope(DocumentType::Invoice, 2026);
+    $second->continueSequenceAfter($scope, 300);
+
+    expect($scope)->toEqual(new SequenceScope(I::SECOND, 2026, 1, DocumentType::Invoice, Environment::Test))
+        ->and($this->first->sequenceScope(DocumentType::Receipt, 2027, 4)->key())->toBe('3:' . I::FIRST . ':2027:4:4')
+        ->and($second->prepare(I::invoice(I::SECOND))->document->header->documentNumber)->toBe(301)
+        ->and($this->first->prepare(I::invoice(I::FIRST))->document->header->documentNumber)->toBe(1)
+        ->and(fn () => $second->continueSequenceAfter($scope, 299))->toThrow(SequenceException::class, 'sequence.lowered');
 });

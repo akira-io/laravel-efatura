@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Akira\Efatura\Enums\Environment;
 use Akira\Efatura\Exceptions\SequenceException;
 use Akira\Efatura\Sequence\InMemorySequenceStore;
 use Akira\Efatura\Sequence\SequenceScope;
@@ -38,6 +39,27 @@ it('names the exhausted scope without marking it retryable', function (): void {
         expect($exception->errorCode)->toBe('sequence.exhausted')
             ->and($exception->retryable)->toBeFalse()
             ->and($exception->getPrevious())->toBeNull()
-            ->and($exception->context)->toBe(['emitterTaxId' => '100200300', 'fiscalYear' => 2026, 'ledCode' => 1, 'documentTypeCode' => 1]);
+            ->and($exception->context)->toBe(['environment' => 3, 'emitterTaxId' => '100200300', 'fiscalYear' => 2026, 'ledCode' => 1, 'documentTypeCode' => 1]);
     });
 });
+
+it('continues a scope after a number reserved elsewhere', function (): void {
+    $store = new InMemorySequenceStore;
+    $store->continueAfter(S::scope(), 41);
+    $store->continueAfter(S::scope(), 41);
+
+    expect($store->next(S::scope()))->toBe(42)
+        ->and($store->current(S::scope(environment: Environment::Production)))->toBe(0);
+});
+
+it('refuses to lower a counter or leave the fiscal range', function (int $number, string $code): void {
+    $store = new InMemorySequenceStore;
+    $store->continueAfter(S::scope(), 5);
+
+    expect(fn () => $store->continueAfter(S::scope(), $number))->toThrow(SequenceException::class, $code)
+        ->and($store->current(S::scope()))->toBe(5);
+})->with([
+    'lower'          => [4, 'sequence.lowered'],
+    'negative'       => [-1, 'sequence.out_of_range'],
+    'past the bound' => [1_000_000_000, 'sequence.out_of_range'],
+]);

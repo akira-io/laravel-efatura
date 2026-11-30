@@ -145,6 +145,8 @@ $report   = $issuer->readiness(remote: true);
 | `dfa(IssuedDocument\|PreparedDocument $source, ?string $iuc = null): DfaData` | `BuildDfaDataAction` |
 | `renderDfa(DfaData $data): RenderedDfa` | the bound `DfaRenderer` |
 | `store(IssuedDocument $issued, ?RenderedDfa $dfa = null): list<StoredArtifact>` | `StoreIssuedArtifactsAction` |
+| `sequenceScope(DocumentType $documentType, int $year, ?int $ledCode = null): SequenceScope` | the scope of that emitter NIF and repository; the LED defaults to `efatura.emitter.led` |
+| `continueSequenceAfter(SequenceScope $scope, int $number): void` | `SequenceStore::continueAfter()` on that configuration's sequences |
 
 Each issuer reads only its own configuration:
 
@@ -152,8 +154,9 @@ Each issuer reads only its own configuration:
   `$config`, and so do the certificate and key (from a disk or from memory,
   see [signing](07-signing.md#credentials-held-in-memory));
 - document numbers are reserved on `$config->database` (connection and table),
-  keyed by emitter NIF, year, LED and document type, so two issuers never share
-  a counter;
+  keyed by repository, emitter NIF, year, LED and document type, so two issuers
+  never share a counter, and neither do the test, homologation and production
+  repositories of one issuer;
 - the transport, the HTTP profiles, the OAuth client and the platform access
   tokens come from `$config`; a token is cached under a key derived from the
   issuer URL, the client ID, the transmitter NIF, the repository and the emitter
@@ -170,6 +173,19 @@ issuers apart itself; the contracts already receive the emitter NIF or the IUD.
 
 In tests, pass a `Testing\FakeTransport` as the second argument; binding one to
 `Transport` in the container does not reach an issuer.
+
+### Continuing a numbering
+
+To carry on the numbering of a previous system, set the last number it used
+before the first document of the scope:
+
+```php
+$scope = $issuer->sequenceScope(DocumentType::Invoice, 2026, ledCode: 1);
+$issuer->continueSequenceAfter($scope, 1840); // the next invoice is 1841
+```
+
+`continueAfter()` is idempotent for the same number and refuses to lower a
+counter, see [document numbers and sequences](06-sequences.md#continuing-a-numbering).
 
 ## UDN
 

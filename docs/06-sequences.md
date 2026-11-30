@@ -12,11 +12,18 @@ document type (DN-SEQ, p.34), restarts at 1 every year since 2022 (DN-FY1,
 p.34), and treats (NIF, year, LED, type, number) as unique (ID-UK2, p.33). The
 series is not part of the scope and not part of the IUD.
 
+The package also keys each counter by repository (`Environment`: production,
+homologation or test). Documents issued in test or homologation never consume
+production numbers, so a company that moves to production starts at 1 there
+without gaps.
+
 `Sequence\SequenceScope` holds that key: the emitter NIF (never the
-transmitter's), the year, the LED code and the `DocumentType`.
-`SequenceScope::forDocument($document)` reads them from a validated document:
+transmitter's), the year, the LED code, the `DocumentType` and the
+`Environment`. `SequenceScope::forDocument(DocumentData $document, Environment
+$environment)` reads the first four from a validated document:
 `emitter.taxId.value`, the year of `header.issueDate` in Cabo Verde time,
-`header.ledCode` and `type()`. An invoice issued at `00:30 UTC` on 1 January is
+`header.ledCode` and `type()`. `key()` joins them as
+`environment:nif:year:led:type`, for instance `1:100200300:2026:1:1`. An invoice issued at `00:30 UTC` on 1 January is
 still numbered in the previous year, because it was issued on 31 December in
 Cabo Verde. A scope built by hand with a NIF that is not a Cabo Verde NIF, a
 year outside 2021 to 2099 or a LED outside 1 to 99999 fails with
@@ -46,6 +53,23 @@ The counter is an unsigned big integer. A reservation that would go past
 999 999 999 (`Fiscal::MAX_DOCUMENT_NUMBER`, the `stDocumentNumber` bound) fails
 with `SequenceException` `sequence.exhausted`, and the transaction rolls back,
 so the stored value stays at 999 999 999.
+
+## Continuing a numbering
+
+`SequenceStore::continueAfter(SequenceScope $scope, int $number): void` sets the
+last number used in a scope, so the next reservation returns `$number + 1`. Use
+it once, before the first document, to carry on the numbering of the system the
+package replaces. It runs like `next()`: one short transaction that writes the
+scope row before reading it, refused inside a transaction of its connection
+(`sequence.inside_transaction`).
+
+Setting the number the counter already holds changes nothing, so a retried
+setup is safe. A number below the counter fails with `SequenceException`
+`sequence.lowered` (`currentNumber` and `number` in `context`) and leaves the
+counter as it is: lowering it would hand out numbers already issued. A number
+below 0 or above 999 999 999 fails with `sequence.out_of_range`. Exceptions of
+the store carry the scope as `environment`, `emitterTaxId`, `fiscalYear`,
+`ledCode` and `documentTypeCode` in `context`.
 
 ### Contention and outages
 
@@ -105,9 +129,9 @@ php artisan vendor:publish --tag=efatura-migrations
 `database/migrations` unless a migration with that name is already there. The
 migration reads `efatura.database.connection` and
 `efatura.database.sequences_table` when it runs, so set them first. The table
-has `emitter_tax_id` (`char(9)`), `fiscal_year`, `led_code`,
-`document_type_code`, `current_number` (default 0) and timestamps, with the
-four scope columns as its primary key. Then run `php artisan migrate`.
+has `environment` (the repository code), `emitter_tax_id` (`char(9)`),
+`fiscal_year`, `led_code`, `document_type_code`, `current_number` (default 0)
+and timestamps, with the five scope columns as its primary key. Then run `php artisan migrate`.
 
 Rolling the migration back drops the table only while it is empty. A table that
 still holds counters makes the rollback fail with `DefinitionException`
@@ -157,7 +181,7 @@ the platform does not hold it.
 ## Tests
 
 `Sequence\InMemorySequenceStore` implements the contract in memory with the same
-scope and exhaustion rules, plus `current()` and `continueAfter()` to set up a
+scope, exhaustion and continuation rules, plus `current()` to read a
 counter. Bind it in a test container:
 
 ```php

@@ -25,7 +25,7 @@ beforeEach(function (): void {
 
 it('reserves consecutive numbers and binds each one to its iud', function (): void {
     $first  = $this->action->handle(S::invoice(['ledCode' => 7]), Environment::Test);
-    $second = $this->action->handle(S::invoice(['ledCode' => 7]), Environment::Homologation);
+    $second = $this->action->handle(S::invoice(['ledCode' => 7]), Environment::Test);
     $parsed = resolve(ParseIudAction::class)->handle($second->iud);
 
     expect($first->allocated)->toBeTrue()
@@ -36,9 +36,22 @@ it('reserves consecutive numbers and binds each one to its iud', function (): vo
         ->and($parsed->emitterTaxId)->toBe('100200300')
         ->and($parsed->ledCode)->toBe(7)
         ->and($parsed->documentType)->toBe(DocumentType::Invoice)
-        ->and($parsed->repository)->toBe(Environment::Homologation)
+        ->and($parsed->repository)->toBe(Environment::Test)
         ->and($parsed->issueDate->format('Y-m-d'))->toBe('2026-10-02')
         ->and($this->store->current(S::scope(ledCode: 7)))->toBe(2);
+});
+
+it('counts each environment on its own so production starts at one after tests', function (): void {
+    $this->action->handle(S::invoice(), Environment::Test);
+    $this->action->handle(S::invoice(), Environment::Homologation);
+
+    $production = $this->action->handle(S::invoice(), Environment::Production);
+
+    expect($production->document->header->documentNumber)->toBe(1)
+        ->and(resolve(ParseIudAction::class)->handle($production->iud)->repository)->toBe(Environment::Production)
+        ->and($this->store->current(S::scope()))->toBe(1)
+        ->and($this->store->current(S::scope(environment: Environment::Homologation)))->toBe(1)
+        ->and($this->store->current(S::scope(environment: Environment::Production)))->toBe(1);
 });
 
 it('keeps the transmitter out of the scope and the iud', function (): void {

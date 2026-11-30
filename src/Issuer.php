@@ -14,6 +14,7 @@ use Akira\Efatura\Data\EventData;
 use Akira\Efatura\Data\SelfBillingAuthorizationRequestData;
 use Akira\Efatura\Dfa\DfaData;
 use Akira\Efatura\Dfa\RenderedDfa;
+use Akira\Efatura\Enums\DocumentType;
 use Akira\Efatura\Enums\SignatureProfile;
 use Akira\Efatura\Issuance\IssuedDocument;
 use Akira\Efatura\Issuance\IssuedEvent;
@@ -22,6 +23,7 @@ use Akira\Efatura\Issuance\Reconciliation;
 use Akira\Efatura\Packaging\PreparedDocument;
 use Akira\Efatura\Packaging\PreparedEvent;
 use Akira\Efatura\Readiness\ReadinessReport;
+use Akira\Efatura\Sequence\SequenceScope;
 use Akira\Efatura\Storage\StoredArtifact;
 use Akira\Efatura\Transport\SelfBillingAuthorization;
 
@@ -52,6 +54,24 @@ final readonly class Issuer
     public function artifacts(): ArtifactStore
     {
         return $this->services->artifacts();
+    }
+
+    public function sequenceScope(DocumentType $documentType, int $year, ?int $ledCode = null): SequenceScope
+    {
+        $config = $this->config();
+
+        return new SequenceScope(
+            (string) $config->emitter?->taxId,
+            $year,
+            $ledCode ?? (int) $config->emitter?->led,
+            $documentType,
+            $config->environment->environment,
+        );
+    }
+
+    public function continueSequenceAfter(SequenceScope $scope, int $number): void
+    {
+        $this->services->sequences()->continueAfter($scope, $number);
     }
 
     public function prepare(
