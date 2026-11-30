@@ -181,8 +181,9 @@ $database->table($table)->insertUsing(
 $schema->drop($table . '_previous');
 ```
 
-The copied counters keep `seeded_number` at 0, so every counter already in use
-stays locked. Run it with no issuance in flight. A table that already has
+The copied counters keep `seeded_number` at 0, so every counter above 0 stays
+locked, including one seeded before the upgrade that has not issued yet; seed
+those again only by editing `seeded_number` to match `current_number` first. Run it with no issuance in flight. A table that already has
 `environment` only needs the `seeded_number` column added with default 0. An
 application with few scopes can instead create the new table and seed each scope
 with `continueAfter()`.

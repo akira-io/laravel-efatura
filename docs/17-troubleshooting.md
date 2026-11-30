@@ -115,7 +115,7 @@ the original XML again.
 | `sequence.unavailable` | A database failure, or a lock still held after 5 attempts; `retryable` is true | Retry; on SQLite shared by several workers, set a `busy_timeout`. A failure during `COMMIT` may leave a gap, which an UDN event closes |
 | `sequence.exhausted` | The counter of that scope reached 999 999 999 | No further number exists for that repository, emitter, year, LED and document type |
 | `sequence.already_used` | `continueAfter()` was given a number above a counter that reserved a number since it was last set; `currentNumber` and `number` in `context` | A numbering is continued before its first document; a counter in use keeps counting from `currentNumber` |
-| `sequence.lowered` | `continueAfter()` was given a number below the counter; `currentNumber` and `number` in `context` | The counter already handed out higher numbers; pass a number at or above `currentNumber` |
+| `sequence.lowered` | `continueAfter()` was given a number below a counter that reserved a number since it was last set; `currentNumber` and `number` in `context` | The counter already handed out higher numbers; pass a number at or above `currentNumber` |
 | `sequence.out_of_range` | `continueAfter()` was given a number below 0 or above 999 999 999 | Pass the last number the previous system used, within the fiscal range |
 | `definition.stored_preparation` | `PreparedDocument::fromArray()` got another `format`, or a field missing or of the wrong type; the message names the field | Pass the array `PreparedDocument::toArray()` returned, decoded with `json_decode($json, true)` |
 
