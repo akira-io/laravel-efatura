@@ -43,6 +43,8 @@ it('reports absent secrets as null in debug output', function (): void {
         'privateKeyPath'  => null,
         'passphrase'      => null,
         'caBundlePath'    => null,
+        'certificate'     => null,
+        'privateKey'      => null,
     ])->and(new OAuthConfig('client', 'synthetic-client-secret')->__debugInfo())->toBe([
         'clientId'     => 'client',
         'clientSecret' => '[redacted]',
@@ -55,5 +57,9 @@ it('redacts the secrets of each configuration from its json form', function (): 
         ->toBe('{"taxId":"100200300","name":"Transmitter","middlewareKey":"[redacted]","oauth":{"clientId":"client","clientSecret":"[redacted]",'
             . '"issuerUrl":"https:\/\/iam.efatura.cv\/auth\/realms\/taxpayers"}}')
         ->and(json_encode(new CertificateConfig('disk', 'cert.pem', 'key.pem', 'synthetic-passphrase')))
-        ->toBe('{"disk":"disk","certificatePath":"cert.pem","privateKeyPath":"key.pem","passphrase":"[redacted]","caBundlePath":null}');
+        ->toBe('{"disk":"disk","certificatePath":"cert.pem","privateKeyPath":"key.pem","passphrase":"[redacted]","caBundlePath":null,'
+            . '"certificate":null,"privateKey":null}')
+        ->and(json_encode(CertificateConfig::fromContents('synthetic-certificate', 'synthetic-key', 'synthetic-passphrase')))
+        ->toBe('{"disk":"local","certificatePath":null,"privateKeyPath":null,"passphrase":"[redacted]","caBundlePath":null,'
+            . '"certificate":"[redacted]","privateKey":"[redacted]"}');
 });

@@ -230,6 +230,7 @@ document, raise `Exceptions\DefinitionException`, which extends
 | `new EfaturaManager($config)` | `new EfaturaManager($config, $clock, $transports)` with a `Transport\TransportResolver`; resolve it from the container instead |
 | `Efatura::config()`, `efatura()`, `withConfig()` | Unchanged |
 | none | `Efatura::invoice()` and `Efatura::event()` return builders |
+| `new CertificateConfig($disk, $certificatePath, $privateKeyPath, $passphrase, $caBundlePath)` | Unchanged; two optional arguments, `certificate` and `privateKey`, and `CertificateConfig::fromContents()` take the credentials as bytes (see [signing](07-signing.md#credentials-held-in-memory)); its debug and JSON output gains the two keys |
 
 The service provider now binds `Psr\Clock\ClockInterface` to a Carbon factory
 in `Atlantic/Cape_Verde` and the `Support\Catalogs` singleton. An application

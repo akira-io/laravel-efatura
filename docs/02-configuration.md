@@ -89,6 +89,11 @@ private disk (see [signing](07-signing.md)).
 | `certificates.passphrase` | ?string (secret) | null | `EFATURA_PRIVATE_KEY_PASSPHRASE` | Passphrase of the key or bundle, kept exactly, whitespace included. |
 | `certificates.ca_bundle_path` | ?string | null | `EFATURA_CA_BUNDLE_PATH` | Optional PEM CA bundle on the same disk; when set, the certificate chain is verified against that bundle alone, never the system store. |
 
+The configuration file only knows paths. Code that builds its own
+`CertificateConfig` can pass the certificate and key as bytes instead, with
+`CertificateConfig::fromContents()`; see
+[signing](07-signing.md#credentials-held-in-memory).
+
 ## Storage
 
 | Key | Type | Default | Environment | Meaning |

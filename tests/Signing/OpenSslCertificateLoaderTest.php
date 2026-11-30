@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Akira\Efatura\Configuration\CertificateConfig;
 use Akira\Efatura\Configuration\EfaturaConfig;
 use Akira\Efatura\Contracts\CertificateLoader;
 use Akira\Efatura\Exceptions\CertificateException;
@@ -254,4 +255,39 @@ it('keeps the passphrase, the private key and the pkcs12 bytes out of every fail
 })->with([
     'pem key with a wrong passphrase' => ['pem-encrypted', trim(C::PASSPHRASE)],
     'pkcs12 with a wrong passphrase'  => ['pkcs12', trim(C::PASSPHRASE)],
+]);
+
+function loadFromContents(string $certificate, ?string $privateKey = null, ?string $passphrase = null, ?string $caBundlePath = null, string $disk = 'unconfigured-disk'): SigningCredentials
+{
+    return resolve(CertificateLoader::class)->load(CertificateConfig::fromContents($certificate, $privateKey, $passphrase, $caBundlePath, $disk));
+}
+
+it('loads credentials held in memory without reading any disk', function (string $format): void {
+    $signer      = C::signer();
+    $credentials = match ($format) {
+        'pem'           => loadFromContents($signer->pem, $signer->keyPem()),
+        'pem-encrypted' => loadFromContents($signer->pem, $signer->keyPem(C::PASSPHRASE), C::PASSPHRASE),
+        default         => loadFromContents($signer->pkcs12(C::PASSPHRASE), passphrase: C::PASSPHRASE),
+    };
+
+    expect($credentials->certificateDer)->toBe($signer->der())
+        ->and($credentials->issuerName)->toBe(C::CA_NAME)
+        ->and(openssl_x509_check_private_key($credentials->certificate, $credentials->privateKey))->toBeTrue();
+})->with(['pem', 'pem-encrypted', 'pkcs12']);
+
+it('verifies a certificate held in memory against a bundle on its disk', function (): void {
+    C::store();
+
+    expect(loadFromContents(C::signer()->pem, C::signer()->keyPem(), caBundlePath: 'ca.pem', disk: C::DISK)->issuerName)->toBe(C::CA_NAME);
+});
+
+it('refuses unusable credentials held in memory', function (string $certificate, ?string $privateKey, ?string $passphrase, string $message): void {
+    expect(fn (): SigningCredentials => loadFromContents($certificate, $privateKey, $passphrase))->toThrow(CertificateException::class, $message);
+})->with([
+    'empty certificate'       => ['', null, null, 'certificate.unreadable: efatura.certificates.certificate_path'],
+    'file reference'          => ['file:///etc/passwd', null, null, 'certificate.invalid: efatura.certificates.certificate_path'],
+    'pem without a key'       => [fn (): string => C::signer()->pem, null, null, 'certificate.missing: efatura.certificates.private_key_path'],
+    'empty key'               => [fn (): string => C::signer()->pem, '', null, 'certificate.unreadable: efatura.certificates.private_key_path'],
+    'wrong passphrase'        => [fn (): string => C::signer()->pem, fn (): string => C::signer()->keyPem(C::PASSPHRASE), 'wrong', 'certificate.passphrase_invalid: efatura.certificates.passphrase'],
+    'pkcs12 with a stray key' => [fn (): string => C::signer()->pkcs12(C::PASSPHRASE), fn (): string => C::signer()->keyPem(), C::PASSPHRASE, 'certificate.invalid: efatura.certificates.private_key_path'],
 ]);

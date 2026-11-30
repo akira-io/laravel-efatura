@@ -6,6 +6,7 @@ use Akira\Efatura\Configuration\CertificateConfig;
 use Akira\Efatura\Configuration\EfaturaConfig;
 use Akira\Efatura\Configuration\OAuthConfig;
 use Akira\Efatura\Configuration\TransmitterConfig;
+use Akira\Efatura\Exceptions\ConfigurationException;
 use Akira\Efatura\Exceptions\DefinitionException;
 use Akira\Efatura\Support\Secret;
 use Akira\Efatura\Tests\Support\ConfigFixtures;
@@ -17,9 +18,13 @@ dataset('secret-bearing configurations', [
         static fn (): object => new TransmitterConfig('100200300', 'Transmitter', 'synthetic-middleware-key', new OAuthConfig('client', 'client-secret')),
         ['synthetic-middleware-key', 'client-secret'],
     ],
-    'oauth'        => [static fn (): object => new OAuthConfig('client', 'synthetic-client-secret'), ['synthetic-client-secret']],
-    'certificates' => [static fn (): object => new CertificateConfig('local', 'c.pem', 'k.pem', 'synthetic-passphrase'), ['synthetic-passphrase']],
-    'efatura'      => [
+    'oauth'                => [static fn (): object => new OAuthConfig('client', 'synthetic-client-secret'), ['synthetic-client-secret']],
+    'certificates'         => [static fn (): object => new CertificateConfig('local', 'c.pem', 'k.pem', 'synthetic-passphrase'), ['synthetic-passphrase']],
+    'certificate contents' => [
+        static fn (): object => CertificateConfig::fromContents('synthetic-certificate', 'synthetic-private-key', 'synthetic-passphrase'),
+        ['synthetic-certificate', 'synthetic-private-key', 'synthetic-passphrase'],
+    ],
+    'efatura' => [
         static fn (): object => ConfigFixtures::load([
             'transmitter' => [
                 'middleware_key' => str_pad('synthetic-middleware-key', 64, '-key'),
@@ -105,12 +110,34 @@ it('reveals each secret through its accessor', function (): void {
         ->and($certificates->caBundlePath)->toBe('ca.pem');
 });
 
+it('reveals the certificate and key held in memory through their accessors', function (): void {
+    $certificates = CertificateConfig::fromContents('synthetic-certificate', 'synthetic-private-key', 'synthetic-passphrase', 'ca.pem', 'vault');
+
+    expect($certificates->certificate())->toBe('synthetic-certificate')
+        ->and($certificates->privateKey())->toBe('synthetic-private-key')
+        ->and($certificates->passphrase())->toBe('synthetic-passphrase')
+        ->and($certificates->certificatePath)->toBeNull()
+        ->and($certificates->privateKeyPath)->toBeNull()
+        ->and($certificates->caBundlePath)->toBe('ca.pem')
+        ->and($certificates->disk)->toBe('vault');
+});
+
+it('refuses a certificate or key given both in memory and as a path', function (array $arguments, string $field): void {
+    expect(fn (): CertificateConfig => new CertificateConfig(...$arguments))
+        ->toThrow(ConfigurationException::class, 'configuration.ambiguous_source: ' . $field);
+})->with([
+    'certificate' => [['local', 'c.pem', null, null, null, 'synthetic-certificate'], 'efatura.certificates.certificate_path'],
+    'private key' => [['local', null, 'k.pem', null, null, 'synthetic-certificate', 'synthetic-private-key'], 'efatura.certificates.private_key_path'],
+]);
+
 it('reports absent secrets as null through their accessors', function (): void {
     $transmitter = new TransmitterConfig(null, null, null, new OAuthConfig(null, null));
 
     expect($transmitter->middlewareKey())->toBeNull()
         ->and($transmitter->oauth->clientSecret())->toBeNull()
-        ->and(new CertificateConfig('local', null, null, null)->passphrase())->toBeNull();
+        ->and(new CertificateConfig('local', null, null, null)->passphrase())->toBeNull()
+        ->and(new CertificateConfig('local', null, null, null)->certificate())->toBeNull()
+        ->and(new CertificateConfig('local', null, null, null)->privateKey())->toBeNull();
 });
 
 it('keeps the secrets out of the public properties', function (string $class, string $property): void {
@@ -119,6 +146,8 @@ it('keeps the secrets out of the public properties', function (string $class, st
     [TransmitterConfig::class, 'middlewareKey'],
     [OAuthConfig::class, 'clientSecret'],
     [CertificateConfig::class, 'passphrase'],
+    [CertificateConfig::class, 'certificate'],
+    [CertificateConfig::class, 'privateKey'],
 ]);
 
 it('refuses to reveal a secret that was never constructed', function (): void {
