@@ -6,7 +6,11 @@ use Akira\Efatura\Actions\PrepareDocumentAction;
 use Akira\Efatura\Builders\DocumentBuilder;
 use Akira\Efatura\Builders\EventBuilder;
 use Akira\Efatura\Configuration\EfaturaConfig;
+use Akira\Efatura\Contracts\ArtifactStore;
+use Akira\Efatura\Contracts\DfaRenderer;
 use Akira\Efatura\Contracts\SequenceStore;
+use Akira\Efatura\Dfa\DfaData;
+use Akira\Efatura\Dfa\RenderedDfa;
 use Akira\Efatura\EfaturaManager;
 use Akira\Efatura\Enums\ArtifactKind;
 use Akira\Efatura\Enums\DocumentType;
@@ -17,6 +21,7 @@ use Akira\Efatura\Facades\Efatura;
 use Akira\Efatura\Issuer;
 use Akira\Efatura\Sequence\InMemorySequenceStore;
 use Akira\Efatura\Sequence\SequenceScope;
+use Akira\Efatura\Storage\StoredArtifact;
 use Akira\Efatura\Testing\FakeTransport;
 use Akira\Efatura\Tests\Support\CertificateFixtures as C;
 use Akira\Efatura\Tests\Support\IssuerFixtures as I;
@@ -88,6 +93,36 @@ it('keeps using a sequence store the application bound', function (): void {
     expect($prepared->document->header->documentNumber)->toBe(1)
         ->and($store->next(S::scope()))->toBe(2)
         ->and(DB::table('efatura_sequences')->count())->toBe(0);
+});
+
+it('keeps using an artifact store and a dfa renderer the application bound', function (): void {
+    $store = new class implements ArtifactStore
+    {
+        public function put(string $iud, ArtifactKind $kind, string $contents): StoredArtifact
+        {
+            return new StoredArtifact($iud, $kind, 'bound', 'bound/' . $iud, strlen($contents), '');
+        }
+
+        public function get(StoredArtifact $artifact): string
+        {
+            return '';
+        }
+    };
+    $renderer = new class implements DfaRenderer
+    {
+        public function render(DfaData $data): RenderedDfa
+        {
+            throw new RuntimeException('bound renderer');
+        }
+    };
+    app()->instance(ArtifactStore::class, $store);
+    app()->instance(DfaRenderer::class, $renderer);
+
+    $issuer = Efatura::forIssuer(I::config('first'), resolve(FakeTransport::class));
+    $dfa    = $issuer->dfa($issuer->issue(I::invoice(I::FIRST)));
+
+    expect($issuer->artifacts())->toBe($store)
+        ->and(fn (): RenderedDfa => $issuer->renderDfa($dfa))->toThrow(RuntimeException::class, 'bound renderer');
 });
 
 it('stores the artifacts of each issuer on its own disk and path', function (): void {
