@@ -11,6 +11,7 @@ use Akira\Efatura\Enums\PackageKind;
 use Akira\Efatura\Enums\SignatureProfile;
 use Akira\Efatura\Exceptions\DefinitionException;
 use Akira\Efatura\Signing\SignedXml;
+use Akira\Efatura\Support\Fiscal;
 use Carbon\CarbonImmutable;
 
 final readonly class PreparedDocument
@@ -49,7 +50,7 @@ final readonly class PreparedDocument
                 $signed->string('xml'),
                 $signed->string('id'),
                 SignatureProfile::tryFrom($signed->string('profile')) ?? throw DefinitionException::storedPreparation('signed.profile'),
-                CarbonImmutable::parse($signed->string('signingTime')),
+                Fiscal::local(CarbonImmutable::parse($signed->string('signingTime'))),
                 $signed->string('certificateDigest'),
                 $signed->string('issuerName'),
                 $signed->string('serialNumber'),

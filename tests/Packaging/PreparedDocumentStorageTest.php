@@ -2,12 +2,18 @@
 
 declare(strict_types=1);
 
+use Akira\Efatura\Enums\Environment;
+use Akira\Efatura\Enums\SignatureProfile;
 use Akira\Efatura\Exceptions\DefinitionException;
 use Akira\Efatura\Facades\Efatura;
+use Akira\Efatura\Packaging\PackagedArchive;
 use Akira\Efatura\Packaging\PreparedDocument;
+use Akira\Efatura\Signing\SignedXml;
+use Akira\Efatura\Support\Fiscal;
 use Akira\Efatura\Testing\FakeTransport;
 use Akira\Efatura\Tests\Support\IssuerFixtures as I;
 use Akira\Efatura\Tests\Support\SequenceFixtures;
+use Carbon\CarbonImmutable;
 
 beforeEach(function (): void {
     SequenceFixtures::migrate();
@@ -27,6 +33,31 @@ it('restores a prepared document from its json form with the same bytes', functi
         ->and($restored->archive->bytes)->toBe($this->prepared->archive->bytes)
         ->and($restored->signed->xml)->toBe($this->prepared->signed->xml)
         ->and($restored->toArray())->toBe($this->prepared->toArray());
+});
+
+it('restores the signing time on the cabo verde clock with its microseconds', function (): void {
+    $signed   = new SignedXml('<x/>', 'id', SignatureProfile::Enveloped, CarbonImmutable::parse('2026-03-01 23:30:15.123456', Fiscal::TIMEZONE), 'digest', 'issuer', '1');
+    $prepared = new PreparedDocument($this->prepared->document, $this->prepared->iud, '<u/>', $signed, $this->prepared->archive, true);
+    $restored = PreparedDocument::fromArray($prepared->toArray())->signed->signingTime;
+
+    expect($restored->format('Y-m-d H:i:s.u'))->toBe('2026-03-01 23:30:15.123456')
+        ->and($restored->getTimezone()->getName())->toBe(Fiscal::TIMEZONE)
+        ->and($prepared->toArray()['signed']['signingTime'])->toBe('2026-03-02T00:30:15.123456Z');
+});
+
+it('keeps a self-billed archive and a preparation that reserved no number', function (): void {
+    $archive  = $this->prepared->archive;
+    $prepared = new PreparedDocument(
+        $this->prepared->document,
+        $this->prepared->iud,
+        $this->prepared->unsignedXml,
+        $this->prepared->signed,
+        new PackagedArchive($archive->bytes, $archive->kind, $archive->entries, Environment::Production, $archive->emitters, true),
+        false,
+    );
+    $restored = PreparedDocument::fromArray($prepared->toArray());
+
+    expect([$restored->allocated, $restored->archive->selfBilled, $restored->archive->repository])->toBe([false, true, Environment::Production]);
 });
 
 it('submits and reconciles a restored document in another process', function (): void {

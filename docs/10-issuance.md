@@ -180,7 +180,7 @@ In tests, pass a `Testing\FakeTransport` as the second argument; binding one to
 A document prepared in one process can be submitted or reconciled in another,
 hours later, with the same signed bytes.
 `PreparedDocument::toArray(): array<string, mixed>` returns a JSON-safe array:
-the `format` (`PreparedDocument::FORMAT`, now 1), the `documentType` code, the
+the `format` (`PreparedDocument::FORMAT`, now 1), the `documentType` (the enum value, such as `FTE`), the
 document as `DocumentData::toArray()`, the IUD, the unsigned XML, the signed XML
 with its signature metadata, the archive with its bytes in base64, and the
 `allocated` flag. `PreparedDocument::fromArray(array $stored): PreparedDocument`
