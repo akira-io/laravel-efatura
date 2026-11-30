@@ -10,6 +10,7 @@ use Akira\Efatura\Configuration\EfaturaConfig;
 use Akira\Efatura\Contracts\Transport;
 use Akira\Efatura\Efatura as EfaturaEntry;
 use Akira\Efatura\EfaturaManager;
+use Akira\Efatura\Issuer;
 use Illuminate\Support\Facades\Facade;
 
 /**
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static Transport       driver(?string $name = null)
  * @method static EfaturaEntry    efatura()
  * @method static EventBuilder    event()
+ * @method static Issuer          forIssuer(EfaturaConfig $config, ?Transport $transport = null)
  * @method static DocumentBuilder invoice()
  * @method static EfaturaManager  withConfig(EfaturaConfig $config)
  */

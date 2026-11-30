@@ -108,6 +108,69 @@ document must be issued in contingency (up to seven days, IDT-IMC-GE, p.35), whi
 the package will support in a later release. [Readiness](11-readiness.md) compares
 the local clock with the platform before you start.
 
+## Several issuers in one process
+
+An application that issues for several companies builds one `EfaturaConfig`
+per company and asks the manager for an `Issuer` bound to it. Nothing in the
+container changes: the singleton configuration, the actions resolved from the
+container and `Efatura::invoice()` keep working as before.
+
+```php
+use Akira\Efatura\Facades\Efatura;
+
+$issuer = Efatura::forIssuer($config); // EfaturaManager::forIssuer(EfaturaConfig $config, ?Transport $transport = null): Issuer
+
+$prepared = $issuer->prepare($document);
+$issued   = $issuer->submit($prepared);   // or $issuer->issue($document)
+$dfa      = $issuer->renderDfa($issuer->dfa($issued));
+$stored   = $issuer->store($issued, $dfa);
+$report   = $issuer->readiness(remote: true);
+```
+
+| Method | Delegates to |
+| --- | --- |
+| `config(): EfaturaConfig` | the configuration given to `forIssuer()` |
+| `invoice(): DocumentBuilder`, `event(): EventBuilder` | builders bound to that configuration |
+| `transport(): Transport` | the driver of that configuration, or the `$transport` given to `forIssuer()` |
+| `artifacts(): ArtifactStore` | the store on that configuration's disk and path |
+| `prepare(DocumentData $document, bool $isSpecimen = false, SignatureProfile $profile = SignatureProfile::Enveloped, ?string $iud = null): PreparedDocument` | `PrepareDocumentAction` |
+| `submit(PreparedDocument $prepared): IssuedDocument` | `SubmitPreparedDocumentAction` |
+| `issue(DocumentData $document, bool $isSpecimen = false, SignatureProfile $profile = SignatureProfile::Enveloped, ?string $iud = null): IssuedDocument` | `IssueDocumentAction` |
+| `reconcile(PreparedDocument\|string $document, bool $selfBilled = false): Reconciliation` | `ReconcileDocumentAction` |
+| `prepareEvent(EventData $event, SignatureProfile $profile = SignatureProfile::Enveloped): PreparedEvent` | `PrepareEventAction` |
+| `submitEvent(PreparedEvent $prepared): IssuedEvent` | `SubmitPreparedEventAction` |
+| `issueEvent(EventData $event, SignatureProfile $profile = SignatureProfile::Enveloped): IssuedEvent` | `IssueEventAction` |
+| `authorizeSelfBilling(SelfBillingAuthorizationRequestData $request): SelfBillingAuthorization` | `RequestSelfBillingAuthorizationAction` |
+| `readiness(bool $remote = false): ReadinessReport` | `CheckReadinessAction::handle($remote, $config)` |
+| `dfa(IssuedDocument\|PreparedDocument $source, ?string $iuc = null): DfaData` | `BuildDfaDataAction` |
+| `renderDfa(DfaData $data): RenderedDfa` | the bound `DfaRenderer` |
+| `store(IssuedDocument $issued, ?RenderedDfa $dfa = null): list<StoredArtifact>` | `StoreIssuedArtifactsAction` |
+
+Each issuer reads only its own configuration:
+
+- the emission context (transmitter, software) and the repository come from
+  `$config`, and so do the certificate and key (from a disk or from memory,
+  see [signing](07-signing.md#credentials-held-in-memory));
+- document numbers are reserved on `$config->database` (connection and table),
+  keyed by emitter NIF, year, LED and document type, so two issuers never share
+  a counter;
+- the transport, the HTTP profiles, the OAuth client and the platform access
+  tokens come from `$config`; a token is cached under a key derived from the
+  issuer URL, the client ID, the transmitter NIF, the repository and the emitter
+  NIF, and so is the lock that guards its renewal;
+- artifacts land on `$config->storage` and DFA fonts on `$config->dfa`.
+
+The package implementations (`DatabaseSequenceStore`, `FilesystemArtifactStore`,
+`DompdfDfaRenderer`, `RefreshTokenAccessTokenProvider`) are built again for each
+issuer from its configuration. An implementation the application bound in their
+place (`SequenceStore`, `ArtifactStore`, `DfaRenderer`, `AccessTokenProvider`,
+`CertificateLoader`) is shared by every issuer as it is, so it must tell the
+issuers apart itself; the contracts already receive the emitter NIF or the IUD.
+`RefreshTokenRepository` stays a single binding looked up by emitter NIF.
+
+In tests, pass a `Testing\FakeTransport` as the second argument; binding one to
+`Transport` in the container does not reach an issuer.
+
 ## UDN
 
 An unused document number event closes a number that will never be authorized:

@@ -230,7 +230,9 @@ document, raise `Exceptions\DefinitionException`, which extends
 | `new EfaturaManager($config)` | `new EfaturaManager($config, $clock, $transports)` with a `Transport\TransportResolver`; resolve it from the container instead |
 | `Efatura::config()`, `efatura()`, `withConfig()` | Unchanged |
 | none | `Efatura::invoice()` and `Efatura::event()` return builders |
+| none | `Efatura::forIssuer($config, ?$transport)` returns an `Issuer` that prepares, submits, issues, reconciles, checks readiness, renders the DFA and stores artifacts with that configuration (see [issuance](10-issuance.md#several-issuers-in-one-process)) |
 | `new CertificateConfig($disk, $certificatePath, $privateKeyPath, $passphrase, $caBundlePath)` | Unchanged; two optional arguments, `certificate` and `privateKey`, and `CertificateConfig::fromContents()` take the credentials as bytes (see [signing](07-signing.md#credentials-held-in-memory)); its debug and JSON output gains the two keys |
+| `CheckReadinessAction::handle($remote)` | Unchanged; `handle($remote, $config)` checks another configuration |
 
 The service provider now binds `Psr\Clock\ClockInterface` to a Carbon factory
 in `Atlantic/Cape_Verde` and the `Support\Catalogs` singleton. An application
@@ -435,6 +437,8 @@ the official name in PHP too.
   URL, `transmitter.tax_id` and `environment` to the client ID, emitter and
   scopes. Tokens cached before the upgrade are not found, and each emitter
   renews its token once on its next request.
+- `EfaturaManager::withConfig()` now also builds the platform token provider
+  from the configuration it is given instead of the container binding.
 
 ## Documentation paths
 

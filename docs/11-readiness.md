@@ -32,6 +32,12 @@ check is `required`. `ready()` is false when any result failed or when a require
 check was skipped; warnings never block, and a skipped check never counts as
 passed.
 
+`$issuer->readiness($remote)` runs the same checks against the configuration of
+one issuer (see [issuance](10-issuance.md#several-issuers-in-one-process)):
+`CheckReadinessAction::handle($remote, $config)` with that configuration in
+place of the container binding, and with the platform token obtained for that
+configuration.
+
 ## Local checks
 
 | Check | Passes when | Otherwise |

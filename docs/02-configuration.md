@@ -114,6 +114,14 @@ never cached. An access token and the lock that guards its renewal are keyed by
 the OAuth issuer URL, the client ID, `transmitter.tax_id`, `environment` and the
 emitter NIF, so two issuers sharing one store never read each other's token.
 
+## Several issuers
+
+`EfaturaConfig` is the whole configuration of one issuer. The file above loads
+the default one; an application that issues for several companies builds one
+`EfaturaConfig` per company (typically from its own database) and passes it to
+`Efatura::forIssuer($config)`, which never touches the container binding. See
+[issuance](10-issuance.md#several-issuers-in-one-process).
+
 ## Exchange rates
 
 Rates are CVE per one unit of the foreign currency, at five decimals. One
