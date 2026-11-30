@@ -66,7 +66,10 @@ scope row before reading it, refused inside a transaction of its connection
 Setting the number the counter already holds changes nothing, so a retried
 setup is safe. A number below the counter fails with `SequenceException`
 `sequence.lowered` (`currentNumber` and `number` in `context`) and leaves the
-counter as it is: lowering it would hand out numbers already issued. A number
+counter as it is: lowering it would hand out numbers already issued. Once the
+counter has handed out a number, a higher one fails with `sequence.already_used`
+(same `context`): skipping ahead would leave a gap in a numbering that has to be
+continuous. A number
 below 0 or above 999 999 999 fails with `sequence.out_of_range`. Exceptions of
 the store carry the scope as `environment`, `emitterTaxId`, `fiscalYear`,
 `ledCode` and `documentTypeCode` in `context`.

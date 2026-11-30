@@ -134,6 +134,17 @@ it('builds an issuer from a manager made without a container', function (): void
     expect($manager->forIssuer(I::config('second'))->prepare(I::invoice(I::SECOND))->signed->serialNumber)->toBe((string) hexdec(I::SECOND_SERIAL));
 });
 
+it('seeds and numbers a production issuer apart from its test counters', function (): void {
+    $production = Efatura::forIssuer(I::config('first', ['environment' => 'production', 'emitter' => ['led' => 1]]), resolve(FakeTransport::class));
+    $scope      = $production->sequenceScope(DocumentType::Invoice, 2026);
+    $production->continueSequenceAfter($scope, 0);
+    $production->continueSequenceAfter($scope, 70);
+
+    expect($scope->key())->toBe('1:' . I::FIRST . ':2026:1:1')
+        ->and($production->prepare(I::invoice(I::FIRST))->document->header->documentNumber)->toBe(71)
+        ->and($this->first->prepare(I::invoice(I::FIRST))->document->header->documentNumber)->toBe(1);
+});
+
 it('seeds the sequence of each issuer in its own scope', function (): void {
     $second = Efatura::forIssuer(I::config('second', ['emitter' => ['led' => 1]]));
     $scope  = $second->sequenceScope(DocumentType::Invoice, 2026);

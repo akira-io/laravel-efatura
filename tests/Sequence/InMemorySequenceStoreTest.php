@@ -52,7 +52,7 @@ it('continues a scope after a number reserved elsewhere', function (): void {
         ->and($store->current(S::scope(environment: Environment::Production)))->toBe(0);
 });
 
-it('refuses to lower a counter or leave the fiscal range', function (int $number, string $code): void {
+it('refuses to move a used counter or leave the fiscal range', function (int $number, string $code): void {
     $store = new InMemorySequenceStore;
     $store->continueAfter(S::scope(), 5);
 
@@ -60,6 +60,7 @@ it('refuses to lower a counter or leave the fiscal range', function (int $number
         ->and($store->current(S::scope()))->toBe(5);
 })->with([
     'lower'          => [4, 'sequence.lowered'],
+    'higher'         => [6, 'sequence.already_used'],
     'negative'       => [-1, 'sequence.out_of_range'],
     'past the bound' => [1_000_000_000, 'sequence.out_of_range'],
 ]);

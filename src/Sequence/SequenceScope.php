@@ -62,6 +62,10 @@ final readonly class SequenceScope
             throw SequenceException::lowered($this, $current, $number);
         }
 
+        if ($current > 0 && $number > $current) {
+            throw SequenceException::alreadyUsed($this, $current, $number);
+        }
+
         return $number;
     }
 

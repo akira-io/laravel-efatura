@@ -212,8 +212,8 @@ $scope = $issuer->sequenceScope(DocumentType::Invoice, 2026, ledCode: 1);
 $issuer->continueSequenceAfter($scope, 1840); // the next invoice is 1841
 ```
 
-`continueAfter()` is idempotent for the same number and refuses to lower a
-counter, see [document numbers and sequences](06-sequences.md#continuing-a-numbering).
+`continueAfter()` is idempotent for the same number, refuses to lower a
+counter and refuses to move one that already handed out numbers, see [document numbers and sequences](06-sequences.md#continuing-a-numbering).
 
 ## UDN
 

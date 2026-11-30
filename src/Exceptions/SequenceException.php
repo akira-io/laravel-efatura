@@ -41,4 +41,9 @@ final class SequenceException extends EfaturaException
     {
         return new self('sequence.lowered', $scope, extra: ['currentNumber' => $current, 'number' => $number]);
     }
+
+    public static function alreadyUsed(SequenceScope $scope, int $current, int $number): self
+    {
+        return new self('sequence.already_used', $scope, extra: ['currentNumber' => $current, 'number' => $number]);
+    }
 }

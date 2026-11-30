@@ -152,6 +152,26 @@ it('refuses to lower a used counter and keeps it', function (): void {
     })->and(DB::table('efatura_sequences')->value('current_number'))->toBe(2);
 });
 
+it('refuses to move a used counter forward, which would leave a gap', function (): void {
+    S::migrate();
+    $store = resolve(SequenceStore::class);
+    $store->next(S::scope());
+
+    expect(fn () => $store->continueAfter(S::scope(), 40))->toThrow(function (SequenceException $exception): void {
+        expect($exception->errorCode)->toBe('sequence.already_used')
+            ->and($exception->retryable)->toBeFalse()
+            ->and($exception->context)->toMatchArray(['currentNumber' => 1, 'number' => 40]);
+    })->and(DB::table('efatura_sequences')->value('current_number'))->toBe(1);
+});
+
+it('accepts zero as the starting point of an unused counter', function (): void {
+    S::migrate();
+    $store = resolve(SequenceStore::class);
+    $store->continueAfter(S::scope(), 0);
+
+    expect($store->next(S::scope()))->toBe(1);
+});
+
 it('refuses a starting number outside the fiscal range', function (): void {
     S::migrate();
 
