@@ -64,6 +64,11 @@ final class DefinitionException extends EfaturaException
         );
     }
 
+    public static function storedPreparation(string $field): self
+    {
+        return new self('definition.stored_preparation', \sprintf('The stored prepared document has no valid %s.', $field));
+    }
+
     public static function sequencesInUse(string $table): self
     {
         return new self('definition.sequences_in_use', \sprintf('The %s table still holds fiscal sequence counters and is not dropped.', $table));

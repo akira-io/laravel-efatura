@@ -174,6 +174,33 @@ issuers apart itself; the contracts already receive the emitter NIF or the IUD.
 In tests, pass a `Testing\FakeTransport` as the second argument; binding one to
 `Transport` in the container does not reach an issuer.
 
+### Storing a prepared document
+
+A document prepared in one process can be submitted or reconciled in another,
+hours later, with the same signed bytes.
+`PreparedDocument::toArray(): array<string, mixed>` returns a JSON-safe array:
+the `format` (`PreparedDocument::FORMAT`, now 1), the `documentType` code, the
+document as `DocumentData::toArray()`, the IUD, the unsigned XML, the signed XML
+with its signature metadata, the archive with its bytes in base64, and the
+`allocated` flag. `PreparedDocument::fromArray(array $stored): PreparedDocument`
+rebuilds it; the document is validated again, and the archive bytes, the signed
+XML and the IUD come back unchanged.
+
+```php
+$disk->put($path, json_encode($prepared->toArray(), JSON_THROW_ON_ERROR));
+
+// later, in a job
+$prepared = PreparedDocument::fromArray(json_decode($disk->get($path), true, flags: JSON_THROW_ON_ERROR));
+$issuer->submit($prepared);     // the same archive bytes
+$issuer->reconcile($prepared);
+```
+
+A stored array of another `format`, or with a field missing or of the wrong
+type, fails with `DefinitionException` (`definition.stored_preparation`) naming
+the field, for instance `archive.bytes`. Store the array with the signed XML and
+the archive, not instead of them: it is the only copy that can be submitted
+again, so keep it until the document is authorized.
+
 ### Continuing a numbering
 
 To carry on the numbering of a previous system, set the last number it used
