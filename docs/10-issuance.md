@@ -159,8 +159,9 @@ Each issuer reads only its own configuration:
   repositories of one issuer;
 - the transport, the HTTP profiles, the OAuth client and the platform access
   tokens come from `$config`; a token is cached under a key derived from the
-  issuer URL, the client ID, the transmitter NIF, the repository and the emitter
-  NIF, and so is the lock that guards its renewal;
+  issuer URL, the client ID, the transmitter NIF, the repository, the emitter
+  NIF and the scopes, while the lock that guards its renewal is keyed by the
+  emitter NIF alone, because the refresh token is stored per emitter NIF;
 - artifacts land on `$config->storage` and DFA fonts on `$config->dfa`.
 
 The package implementations (`DatabaseSequenceStore`, `FilesystemArtifactStore`,

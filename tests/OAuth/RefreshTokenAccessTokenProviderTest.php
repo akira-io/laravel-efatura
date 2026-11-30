@@ -291,3 +291,19 @@ it('keeps the tokens of each transmitter and environment apart for the same emit
         ->and(tokenProvider()->token(O::EMITTER, $this->scopes)->value)->toBe('transmitter-token');
     Http::assertSentCount(4);
 });
+
+it('serializes the renewals of an emitter across environments, since they share its refresh token', function (): void {
+    Sleep::fake(syncWithCarbon: true);
+    O::configure($this->refreshTokens, $this->secret, ['environment' => 'production', 'http' => ['timeout_seconds' => 1, 'connect_timeout_seconds' => 1]]);
+    Http::fake([O::DISCOVERY_URL => O::discovery(), O::TOKEN_URL => O::grant('production-token')]);
+    $held = Cache::store('array')->lock('efatura:oauth:lock:' . hash('sha256', O::EMITTER), 60);
+    $held->get();
+
+    try {
+        expect(fn (): AccessToken => tokenProvider()->token(O::EMITTER, $this->scopes))->toThrow(OAuthException::class, 'oauth.token_unavailable');
+    } finally {
+        $held->release();
+    }
+
+    expect(tokenProvider()->token(O::EMITTER, $this->scopes)->value)->toBe('production-token');
+});

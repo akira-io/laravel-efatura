@@ -110,9 +110,12 @@ The configuration file only knows paths. Code that builds its own
 | `cache.exchange_rates_ttl_seconds` | int | `3600` | `EFATURA_EXCHANGE_RATES_TTL_SECONDS` | Positive lifetime of a cached exchange-rate quote, in seconds. |
 
 Signing material, refresh tokens, client secrets and the middleware key are
-never cached. An access token and the lock that guards its renewal are keyed by
-the OAuth issuer URL, the client ID, `transmitter.tax_id`, `environment` and the
-emitter NIF, so two issuers sharing one store never read each other's token.
+never cached. An access token is keyed by the OAuth issuer URL, the client ID,
+`transmitter.tax_id`, `environment`, the emitter NIF and the scopes, so two
+issuers sharing one store never read each other's token. The lock that guards a
+renewal is keyed by the emitter NIF alone: `RefreshTokenRepository` keeps one
+refresh token per emitter NIF, so issuers that share an emitter NIF renew one at
+a time and share that refresh token.
 
 ## Several issuers
 

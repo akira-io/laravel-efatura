@@ -197,7 +197,7 @@ final readonly class RefreshTokenAccessTokenProvider implements AccessTokenProvi
 
     private function lockKey(string $emitterTaxId): string
     {
-        return $this->config->cache->prefix . ':oauth:lock:' . hash('sha256', $this->owner($emitterTaxId));
+        return $this->config->cache->prefix . ':oauth:lock:' . hash('sha256', $emitterTaxId);
     }
 
     private function owner(string $emitterTaxId): string
