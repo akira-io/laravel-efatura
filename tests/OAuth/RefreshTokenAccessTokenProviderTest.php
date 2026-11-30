@@ -26,11 +26,11 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
-function oauthCacheKey(array $scopes): string
+function oauthCacheKey(array $scopes, string $transmitter = '', int $environment = 3): string
 {
     $scope = collect($scopes)->map(fn (OAuthScope $scope): string => $scope->value)->unique()->sort()->implode(' ');
 
-    return 'efatura:oauth:' . hash('sha256', O::CLIENT_ID . '|' . O::EMITTER . '|' . $scope);
+    return 'efatura:oauth:' . hash('sha256', implode('|', [O::ISSUER, O::CLIENT_ID, $transmitter, (string) $environment, O::EMITTER, $scope]));
 }
 
 function tokenProvider(): RefreshTokenAccessTokenProvider
@@ -269,4 +269,25 @@ it('serializes renewals per emitter whatever the scopes, and lets other emitters
         ->and($this->lockLifetime)->toBe(12.0);
     Sleep::assertSleptTimes(7);
     Sleep::assertSequence(array_fill(0, 7, Sleep::for(250)->milliseconds()));
+});
+
+it('keeps the tokens of each transmitter and environment apart for the same emitter', function (): void {
+    Http::fake([
+        O::DISCOVERY_URL => O::discovery(),
+        O::TOKEN_URL     => Http::sequence()->pushResponse(O::grant('test-token'))->pushResponse(O::grant('production-token'))->pushResponse(O::grant('transmitter-token')),
+    ]);
+
+    $test = tokenProvider()->token(O::EMITTER, $this->scopes);
+    O::configure($this->refreshTokens, $this->secret, ['environment' => 'production']);
+    $production = tokenProvider()->token(O::EMITTER, $this->scopes);
+    O::configure($this->refreshTokens, $this->secret, ['transmitter' => ['tax_id' => '123456789']]);
+    $transmitter = tokenProvider()->token(O::EMITTER, $this->scopes);
+    $cache       = Cache::store('array');
+
+    expect([$test->value, $production->value, $transmitter->value])->toBe(['test-token', 'production-token', 'transmitter-token'])
+        ->and($cache->has(oauthCacheKey($this->scopes)))->toBeTrue()
+        ->and($cache->has(oauthCacheKey($this->scopes, environment: 1)))->toBeTrue()
+        ->and($cache->has(oauthCacheKey($this->scopes, '123456789')))->toBeTrue()
+        ->and(tokenProvider()->token(O::EMITTER, $this->scopes)->value)->toBe('transmitter-token');
+    Http::assertSentCount(4);
 });

@@ -431,6 +431,11 @@ the official name in PHP too.
   sending it (see [packaging](08-packaging.md#preparation)); a number they reserve
   stays consumed when a later step fails.
 
+- Platform access tokens are cached under a new key that adds the OAuth issuer
+  URL, `transmitter.tax_id` and `environment` to the client ID, emitter and
+  scopes. Tokens cached before the upgrade are not found, and each emitter
+  renews its token once on its next request.
+
 ## Documentation paths
 
 The guides are numbered in reading order. A link to an old path moves to:

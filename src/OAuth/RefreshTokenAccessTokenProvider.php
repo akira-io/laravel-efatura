@@ -192,16 +192,25 @@ final readonly class RefreshTokenAccessTokenProvider implements AccessTokenProvi
      */
     private function key(string $emitterTaxId, array $scopes): string
     {
-        $client = $this->config->transmitter->oauth->clientId ?? '';
-
-        return $this->config->cache->prefix . ':oauth:' . hash('sha256', $client . '|' . $emitterTaxId . '|' . self::scope($scopes));
+        return $this->config->cache->prefix . ':oauth:' . hash('sha256', $this->owner($emitterTaxId) . '|' . self::scope($scopes));
     }
 
     private function lockKey(string $emitterTaxId): string
     {
-        $client = $this->config->transmitter->oauth->clientId ?? '';
+        return $this->config->cache->prefix . ':oauth:lock:' . hash('sha256', $this->owner($emitterTaxId));
+    }
 
-        return $this->config->cache->prefix . ':oauth:lock:' . hash('sha256', $client . '|' . $emitterTaxId);
+    private function owner(string $emitterTaxId): string
+    {
+        $transmitter = $this->config->transmitter;
+
+        return implode('|', [
+            $transmitter->oauth->issuerUrl,
+            $transmitter->oauth->clientId ?? '',
+            $transmitter->taxId ?? '',
+            $this->config->environment->environment->value,
+            $emitterTaxId,
+        ]);
     }
 
     private function refreshToken(string $emitterTaxId): string
