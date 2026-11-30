@@ -10,7 +10,10 @@ use Akira\Efatura\Configuration\EfaturaConfig;
 use Akira\Efatura\Contracts\Transport;
 use Akira\Efatura\Enums\TransportDriver;
 use Akira\Efatura\Exceptions\DefinitionException;
+use Akira\Efatura\Issuance\IssuerServices;
 use Akira\Efatura\Transport\TransportResolver;
+use Illuminate\Container\Container as LaravelContainer;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Str;
 use Psr\Clock\ClockInterface;
 
@@ -18,8 +21,12 @@ final readonly class EfaturaManager
 {
     private Efatura $efatura;
 
-    public function __construct(private EfaturaConfig $config, private ClockInterface $clock, private TransportResolver $transports)
-    {
+    public function __construct(
+        private EfaturaConfig $config,
+        private ClockInterface $clock,
+        private TransportResolver $transports,
+        private ?Container $container = null,
+    ) {
         $this->efatura = new Efatura($config, $clock);
     }
 
@@ -30,7 +37,12 @@ final readonly class EfaturaManager
 
     public function withConfig(EfaturaConfig $config): self
     {
-        return new self($config, $this->clock, $this->transports->withConfig($config));
+        return new self($config, $this->clock, $this->transports->withConfig($config), $this->container);
+    }
+
+    public function forIssuer(EfaturaConfig $config, ?Transport $transport = null): Issuer
+    {
+        return new Issuer(new Efatura($config, $this->clock), new IssuerServices($this->container ?? LaravelContainer::getInstance(), $config, $transport));
     }
 
     public function efatura(): Efatura

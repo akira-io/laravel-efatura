@@ -150,7 +150,7 @@ it('models rent self billing contingency and custom values explicitly', function
     expect($rent->referencePeriod)->toBe('2026-10')
         ->and($billing->authorizationCode)->toBe('1234')
         ->and($contingency->toArray()['issueTime'])->toBe('09:00:00')
-        ->and((new ExtraFieldData('CustomerTag', 'value'))->value)->toBe('value');
+        ->and(new ExtraFieldData('CustomerTag', 'value')->value)->toBe('value');
 });
 
 it('rejects incomplete contingency reserved extension names and malformed self billing', function (string $class, array $payload, string $field, string $message): void {

@@ -9,6 +9,7 @@ use Akira\Efatura\Tests\Support\TransportFixtures as T;
 use Akira\Efatura\Transport\TransportRequests;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function (): void {
@@ -17,7 +18,7 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
-    unlink($this->bundle);
+    File::delete($this->bundle);
 });
 
 it('bounds every request by the timeouts and trust of its client profile', function (): void {

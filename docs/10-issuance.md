@@ -108,6 +108,113 @@ document must be issued in contingency (up to seven days, IDT-IMC-GE, p.35), whi
 the package will support in a later release. [Readiness](11-readiness.md) compares
 the local clock with the platform before you start.
 
+## Several issuers in one process
+
+An application that issues for several companies builds one `EfaturaConfig`
+per company and asks the manager for an `Issuer` bound to it. Nothing in the
+container changes: the singleton configuration, the actions resolved from the
+container and `Efatura::invoice()` keep working as before.
+
+```php
+use Akira\Efatura\Facades\Efatura;
+
+$issuer = Efatura::forIssuer($config); // EfaturaManager::forIssuer(EfaturaConfig $config, ?Transport $transport = null): Issuer
+
+$prepared = $issuer->prepare($document);
+$issued   = $issuer->submit($prepared);   // or $issuer->issue($document)
+$dfa      = $issuer->renderDfa($issuer->dfa($issued));
+$stored   = $issuer->store($issued, $dfa);
+$report   = $issuer->readiness(remote: true);
+```
+
+| Method | Delegates to |
+| --- | --- |
+| `config(): EfaturaConfig` | the configuration given to `forIssuer()` |
+| `invoice(): DocumentBuilder`, `event(): EventBuilder` | builders bound to that configuration |
+| `transport(): Transport` | the driver of that configuration, or the `$transport` given to `forIssuer()` |
+| `artifacts(): ArtifactStore` | the store on that configuration's disk and path |
+| `prepare(DocumentData $document, bool $isSpecimen = false, SignatureProfile $profile = SignatureProfile::Enveloped, ?string $iud = null): PreparedDocument` | `PrepareDocumentAction` |
+| `submit(PreparedDocument $prepared): IssuedDocument` | `SubmitPreparedDocumentAction` |
+| `issue(DocumentData $document, bool $isSpecimen = false, SignatureProfile $profile = SignatureProfile::Enveloped, ?string $iud = null): IssuedDocument` | `IssueDocumentAction` |
+| `reconcile(PreparedDocument\|string $document, bool $selfBilled = false): Reconciliation` | `ReconcileDocumentAction` |
+| `prepareEvent(EventData $event, SignatureProfile $profile = SignatureProfile::Enveloped): PreparedEvent` | `PrepareEventAction` |
+| `submitEvent(PreparedEvent $prepared): IssuedEvent` | `SubmitPreparedEventAction` |
+| `issueEvent(EventData $event, SignatureProfile $profile = SignatureProfile::Enveloped): IssuedEvent` | `IssueEventAction` |
+| `authorizeSelfBilling(SelfBillingAuthorizationRequestData $request): SelfBillingAuthorization` | `RequestSelfBillingAuthorizationAction` |
+| `readiness(bool $remote = false): ReadinessReport` | `CheckReadinessAction::handle($remote, $config)` |
+| `dfa(IssuedDocument\|PreparedDocument $source, ?string $iuc = null): DfaData` | `BuildDfaDataAction` |
+| `renderDfa(DfaData $data): RenderedDfa` | the bound `DfaRenderer` |
+| `store(IssuedDocument $issued, ?RenderedDfa $dfa = null): list<StoredArtifact>` | `StoreIssuedArtifactsAction` |
+| `sequenceScope(DocumentType $documentType, int $year, ?int $ledCode = null): SequenceScope` | the scope of that emitter NIF and repository; the LED defaults to `efatura.emitter.led` |
+| `continueSequenceAfter(SequenceScope $scope, int $number): void` | `SequenceStore::continueAfter()` on that configuration's sequences |
+
+Each issuer reads only its own configuration:
+
+- the emission context (transmitter, software) and the repository come from
+  `$config`, and so do the certificate and key (from a disk or from memory,
+  see [signing](07-signing.md#credentials-held-in-memory));
+- document numbers are reserved on `$config->database` (connection and table),
+  keyed by repository, emitter NIF, year, LED and document type, so two issuers
+  never share a counter, and neither do the test, homologation and production
+  repositories of one issuer;
+- the transport, the HTTP profiles, the OAuth client and the platform access
+  tokens come from `$config`; a token is cached under a key derived from the
+  issuer URL, the client ID, the transmitter NIF, the repository, the emitter
+  NIF and the scopes, while the lock that guards its renewal is keyed by the
+  emitter NIF alone, because the refresh token is stored per emitter NIF;
+- artifacts land on `$config->storage` and DFA fonts on `$config->dfa`.
+
+The package implementations (`DatabaseSequenceStore`, `FilesystemArtifactStore`,
+`DompdfDfaRenderer`, `RefreshTokenAccessTokenProvider`) are built again for each
+issuer from its configuration. An implementation the application bound in their
+place (`SequenceStore`, `ArtifactStore`, `DfaRenderer`, `AccessTokenProvider`,
+`CertificateLoader`) is shared by every issuer as it is, so it must tell the
+issuers apart itself; the contracts already receive the emitter NIF or the IUD.
+`RefreshTokenRepository` stays a single binding looked up by emitter NIF.
+
+In tests, pass a `Testing\FakeTransport` as the second argument; binding one to
+`Transport` in the container does not reach an issuer.
+
+### Storing a prepared document
+
+A document prepared in one process can be submitted or reconciled in another,
+hours later, with the same signed bytes.
+`PreparedDocument::toArray(): array<string, mixed>` returns a JSON-safe array:
+the `format` (`PreparedDocument::FORMAT`, now 1), the `documentType` (the enum value, such as `FTE`), the
+document as `DocumentData::toArray()`, the IUD, the unsigned XML, the signed XML
+with its signature metadata, the archive with its bytes in base64, and the
+`allocated` flag. `PreparedDocument::fromArray(array $stored): PreparedDocument`
+rebuilds it; the document is validated again, and the archive bytes, the signed
+XML and the IUD come back unchanged.
+
+```php
+$disk->put($path, json_encode($prepared->toArray(), JSON_THROW_ON_ERROR));
+
+// later, in a job
+$prepared = PreparedDocument::fromArray(json_decode($disk->get($path), true, flags: JSON_THROW_ON_ERROR));
+$issuer->submit($prepared);     // the same archive bytes
+$issuer->reconcile($prepared);
+```
+
+A stored array of another `format`, or with a field missing or of the wrong
+type, fails with `DefinitionException` (`definition.stored_preparation`) naming
+the field, for instance `archive.bytes`. Store the array with the signed XML and
+the archive, not instead of them: it is the only copy that can be submitted
+again, so keep it until the document is authorized.
+
+### Continuing a numbering
+
+To carry on the numbering of a previous system, set the last number it used
+before the first document of the scope:
+
+```php
+$scope = $issuer->sequenceScope(DocumentType::Invoice, 2026, ledCode: 1);
+$issuer->continueSequenceAfter($scope, 1840); // the next invoice is 1841
+```
+
+`continueAfter()` can be called again to correct the seed until the scope
+reserves a number; after that it refuses to move the counter, see [document numbers and sequences](06-sequences.md#continuing-a-numbering).
+
 ## UDN
 
 An unused document number event closes a number that will never be authorized:

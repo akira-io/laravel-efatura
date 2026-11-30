@@ -26,6 +26,8 @@ final readonly class LocalChecks
 
     private const string CA_BUNDLE = 'efatura.certificates.ca_bundle_path';
 
+    private const array SEQUENCE_COLUMNS = ['environment', 'seeded_number'];
+
     public function __construct(
         private LoadRoutesConfig $routes,
         private CertificateLoader $certificates,
@@ -101,11 +103,14 @@ final readonly class LocalChecks
     public function sequences(EfaturaConfig $config): array
     {
         $connection = $this->connections->connection($config->database->connection);
-        $present    = $connection instanceof Connection && $connection->getSchemaBuilder()->hasTable($config->database->sequencesTable);
+        $schema     = $connection instanceof Connection ? $connection->getSchemaBuilder() : null;
+        $table      = $config->database->sequencesTable;
 
-        return [$present
-            ? ReadinessResult::passed(ReadinessCheck::Sequences, 'readiness.sequences_table_present')
-            : ReadinessResult::failed(ReadinessCheck::Sequences, 'readiness.sequences_table_missing', 'efatura.database.sequences_table')];
+        return [match (true) {
+            $schema === null || ! $schema->hasTable($table)       => $this->sequencesFailed('readiness.sequences_table_missing'),
+            ! $schema->hasColumns($table, self::SEQUENCE_COLUMNS) => $this->sequencesFailed('readiness.sequences_table_outdated'),
+            default                                               => ReadinessResult::passed(ReadinessCheck::Sequences, 'readiness.sequences_table_present'),
+        }];
     }
 
     /**
@@ -154,5 +159,10 @@ final readonly class LocalChecks
     private static function missing(string $field): ReadinessResult
     {
         return ReadinessResult::failed(ReadinessCheck::Configuration, self::MISSING, $field);
+    }
+
+    private function sequencesFailed(string $code): ReadinessResult
+    {
+        return ReadinessResult::failed(ReadinessCheck::Sequences, $code, 'efatura.database.sequences_table');
     }
 }

@@ -32,7 +32,7 @@ it('constructs and serializes complete immutable party details', function (): vo
 });
 
 it('accepts a foreign tax identifier without registry lookups', function (): void {
-    expect((new TaxIdData('ABC-123', 'PT'))->countryCode)->toBe('PT');
+    expect(new TaxIdData('ABC-123', 'PT')->countryCode)->toBe('PT');
 });
 
 it('rejects malformed tax identifiers', function (array $payload, string $field, string $message): void {
@@ -102,7 +102,7 @@ it('rejects a party reference combined with identification', function (): void {
 });
 
 it('accepts software identification within XSD boundaries', function (): void {
-    expect((new SoftwareData('AB12', 'Example', '1.0'))->version)->toBe('1.0');
+    expect(new SoftwareData('AB12', 'Example', '1.0')->version)->toBe('1.0');
 });
 
 it('requires an address code on every Cabo Verde address (Manual ADD-AC-R, p. 41)', function (): void {
@@ -129,7 +129,7 @@ it('preserves decimal quantity precision', function (): void {
 });
 
 it('accepts a custom unit code when it is not declared standard', function (): void {
-    expect((new QuantityData(BigDecimal::of('0'), 'custom'))->unitCode)->toBe('custom');
+    expect(new QuantityData(BigDecimal::of('0'), 'custom')->unitCode)->toBe('custom');
 });
 
 it('rejects quantities outside numeric and catalog boundaries', function (array $payload, string $field, string $message): void {

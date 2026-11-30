@@ -18,11 +18,6 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ValidateXmlRequest extends FormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     /**
      * @return array<string, list<mixed>>
      */

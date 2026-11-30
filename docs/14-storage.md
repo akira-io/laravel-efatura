@@ -48,6 +48,11 @@ check digit); one that fails is refused with `storage.invalid_iud` and nothing
 is written, so no part of a path can climb out of `storage.path`. Two emitters
 or two repositories never share a folder.
 
+Each issuer built with `Efatura::forIssuer($config)` writes to the disk and path
+of its own `$config->storage` (for example a private `s3` disk per company);
+`$issuer->store()` and `$issuer->artifacts()` never fall back to the defaults
+above. See [issuance](10-issuance.md#several-issuers-in-one-process).
+
 ## Kinds
 
 | `ArtifactKind` | Value | File | Contents |

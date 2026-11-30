@@ -15,6 +15,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -232,7 +233,7 @@ function runsAsRoot(): bool
 
     $probe = (string) tempnam(sys_get_temp_dir(), 'efatura-owner-');
     $owner = fileowner($probe);
-    unlink($probe);
+    File::delete($probe);
 
     return $owner === 0;
 }

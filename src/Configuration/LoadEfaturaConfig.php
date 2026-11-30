@@ -84,9 +84,9 @@ final readonly class LoadEfaturaConfig
                 $queueConnection,
                 $this->string('efatura.queue.queue') ?? $this->string('queue.connections.' . $queueConnection . '.queue'),
             ),
-            http: (new LoadHttpConfig($this->repository))(),
+            http: new LoadHttpConfig($this->repository)(),
             driver: $this->driver(),
-            exchangeRates: (new LoadExchangeRatesConfig($this->repository))(),
+            exchangeRates: new LoadExchangeRatesConfig($this->repository)(),
             dfa: new DfaConfig(
                 $this->url('efatura.dfa.base_url', Fiscal::DFA_BASE_URL)
                     ?? throw new ConfigurationException('configuration.invalid_type', 'efatura.dfa.base_url'),

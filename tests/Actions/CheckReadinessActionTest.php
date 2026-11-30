@@ -20,8 +20,10 @@ use Carbon\CarbonImmutable;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 
 function platformSettings(): array
 {
@@ -116,6 +118,17 @@ it('fails closed on every local gap', function (?Closure $arrange, array $config
     ]],
     'no sequences table' => [SequenceFixtures::rollback(...), [], ReadinessCheck::Sequences, [
         [ReadinessStatus::Failed, 'readiness.sequences_table_missing', 'efatura.database.sequences_table'],
+    ]],
+    'a sequences table from before the environment and seeded columns' => [function (): void {
+        SequenceFixtures::rollback();
+        Schema::create('efatura_sequences', function (Blueprint $table): void {
+            $table->unsignedTinyInteger('environment');
+            $table->char('emitter_tax_id', 9);
+            $table->unsignedSmallInteger('fiscal_year');
+            $table->unsignedInteger('current_number')->default(0);
+        });
+    }, [], ReadinessCheck::Sequences, [
+        [ReadinessStatus::Failed, 'readiness.sequences_table_outdated', 'efatura.database.sequences_table'],
     ]],
     'an unknown sequences connection' => [null, ['efatura.database.connection' => 'missing'], ReadinessCheck::Sequences, [
         [ReadinessStatus::Failed, 'readiness.unexpected_failure', null],

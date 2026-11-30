@@ -32,13 +32,19 @@ check is `required`. `ready()` is false when any result failed or when a require
 check was skipped; warnings never block, and a skipped check never counts as
 passed.
 
+`$issuer->readiness($remote)` runs the same checks against the configuration of
+one issuer (see [issuance](10-issuance.md#several-issuers-in-one-process)):
+`CheckReadinessAction::handle($remote, $config)` with that configuration in
+place of the container binding, and with the platform token obtained for that
+configuration.
+
 ## Local checks
 
 | Check | Passes when | Otherwise |
 | --- | --- | --- |
 | Configuration | The configuration loads; `efatura.transmitter.tax_id` and `efatura.software.code`, `name`, `version` are set; the middleware driver has `efatura.transmitter.middleware_key`; the platform driver has `efatura.emitter.tax_id`, the OAuth client ID and secret, a bound `RefreshTokenRepository` and a refresh token for that emitter | `Failed` with `configuration.missing` (one result per missing key), the loading error code (for example `configuration.invalid_length`), `transport.missing_credentials` or `oauth.refresh_token_missing`; `Warning` with the code and field of an error in the `efatura.routes` section, which is read in full here even while the routes are disabled |
 | Certificate | `CertificateLoader::load()` reads a valid signing certificate | `Failed` with the certificate error code (`certificate.expired`, `certificate.missing`, `certificate.untrusted`...); `Warning` `readiness.certificate_expiring` less than 30 days before it ends (`days_left` in `context`); `Warning` `readiness.certificate_chain_unverified` in production without `efatura.certificates.ca_bundle_path` |
-| Sequences | The sequences table exists on the configured connection (read only) | `Failed` `readiness.sequences_table_missing`; an unknown connection or a database error is `readiness.unexpected_failure` |
+| Sequences | The sequences table exists on the configured connection and has the `environment` and `seeded_number` columns (read only) | `Failed` `readiness.sequences_table_missing`, or `readiness.sequences_table_outdated` for a table created by an older migration; an unknown connection or a database error is `readiness.unexpected_failure` |
 | Environment | TLS verification is on for the driver HTTP profile | `Warning` `readiness.tls_verification_disabled` on `efatura.http.<driver>.verify_tls` |
 
 When the configuration itself cannot load, every other local check is `Skipped`

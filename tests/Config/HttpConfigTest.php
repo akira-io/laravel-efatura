@@ -6,6 +6,7 @@ use Akira\Efatura\Configuration\EfaturaConfig;
 use Akira\Efatura\Currency\BcvExchangeRateProvider;
 use Akira\Efatura\Exceptions\ConfigurationException;
 use Akira\Efatura\Tests\Support\ConfigFixtures;
+use Illuminate\Support\Facades\File;
 
 beforeEach(function (): void {
     $this->bundle = (string) tempnam(sys_get_temp_dir(), 'efatura-ca-');
@@ -14,7 +15,7 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     if (is_file($this->bundle)) {
-        unlink($this->bundle);
+        File::delete($this->bundle);
     }
 });
 

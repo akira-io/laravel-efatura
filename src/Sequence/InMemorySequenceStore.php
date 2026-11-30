@@ -11,6 +11,9 @@ final class InMemorySequenceStore implements SequenceStore
     /** @var array<string, int> */
     private array $numbers = [];
 
+    /** @var array<string, int> */
+    private array $seeded = [];
+
     public function next(SequenceScope $scope): int
     {
         return $this->numbers[$scope->key()] = $scope->allocated($this->current($scope) + 1);
@@ -23,6 +26,9 @@ final class InMemorySequenceStore implements SequenceStore
 
     public function continueAfter(SequenceScope $scope, int $number): void
     {
-        $this->numbers[$scope->key()] = $number;
+        $key = $scope->key();
+        if ($scope->continues($this->current($scope), $this->seeded[$key] ?? 0, $number)) {
+            $this->numbers[$key] = $this->seeded[$key] = $number;
+        }
     }
 }

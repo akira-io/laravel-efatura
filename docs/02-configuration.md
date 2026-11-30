@@ -89,6 +89,11 @@ private disk (see [signing](07-signing.md)).
 | `certificates.passphrase` | ?string (secret) | null | `EFATURA_PRIVATE_KEY_PASSPHRASE` | Passphrase of the key or bundle, kept exactly, whitespace included. |
 | `certificates.ca_bundle_path` | ?string | null | `EFATURA_CA_BUNDLE_PATH` | Optional PEM CA bundle on the same disk; when set, the certificate chain is verified against that bundle alone, never the system store. |
 
+The configuration file only knows paths. Code that builds its own
+`CertificateConfig` can pass the certificate and key as bytes instead, with
+`CertificateConfig::fromContents()`; see
+[signing](07-signing.md#credentials-held-in-memory).
+
 ## Storage
 
 | Key | Type | Default | Environment | Meaning |
@@ -105,7 +110,20 @@ private disk (see [signing](07-signing.md)).
 | `cache.exchange_rates_ttl_seconds` | int | `3600` | `EFATURA_EXCHANGE_RATES_TTL_SECONDS` | Positive lifetime of a cached exchange-rate quote, in seconds. |
 
 Signing material, refresh tokens, client secrets and the middleware key are
-never cached.
+never cached. An access token is keyed by the OAuth issuer URL, the client ID,
+`transmitter.tax_id`, `environment`, the emitter NIF and the scopes, so two
+issuers sharing one store never read each other's token. The lock that guards a
+renewal is keyed by the emitter NIF alone: `RefreshTokenRepository` keeps one
+refresh token per emitter NIF, so issuers that share an emitter NIF renew one at
+a time and share that refresh token.
+
+## Several issuers
+
+`EfaturaConfig` is the whole configuration of one issuer. The file above loads
+the default one; an application that issues for several companies builds one
+`EfaturaConfig` per company (typically from its own database) and passes it to
+`Efatura::forIssuer($config)`, which never touches the container binding. See
+[issuance](10-issuance.md#several-issuers-in-one-process).
 
 ## Exchange rates
 

@@ -230,6 +230,13 @@ document, raise `Exceptions\DefinitionException`, which extends
 | `new EfaturaManager($config)` | `new EfaturaManager($config, $clock, $transports)` with a `Transport\TransportResolver`; resolve it from the container instead |
 | `Efatura::config()`, `efatura()`, `withConfig()` | Unchanged |
 | none | `Efatura::invoice()` and `Efatura::event()` return builders |
+| none | `Efatura::forIssuer($config, ?$transport)` returns an `Issuer` that prepares, submits, issues, reconciles, checks readiness, renders the DFA and stores artifacts with that configuration (see [issuance](10-issuance.md#several-issuers-in-one-process)) |
+| none | `PreparedDocument::toArray()` and `PreparedDocument::fromArray()` store a prepared document and restore it in another process (see [issuance](10-issuance.md#storing-a-prepared-document)) |
+| none | `SequenceStore::continueAfter($scope, $number)` and `Issuer::continueSequenceAfter()` continue the numbering of a previous system; a custom `SequenceStore` must implement it (see [sequences](06-sequences.md#continuing-a-numbering)) |
+| `new SequenceScope($emitterTaxId, $year, $ledCode, $documentType)`, `SequenceScope::forDocument($document)` | A fifth argument, `Environment $environment`, and `forDocument($document, $environment)`: counters are kept per repository; the sequences table gains an `environment` column in its primary key and a `seeded_number` column, so move the existing counters into the new shape as [sequences](06-sequences.md#upgrading-an-older-table) shows, never by recreating the table |
+| `new NumberedDocument($document, $iud, $allocated)` | A fourth argument, `Environment $repository`; the `context` of numbering and sequence exceptions gains `environment` |
+| `new CertificateConfig($disk, $certificatePath, $privateKeyPath, $passphrase, $caBundlePath)` | Unchanged; two optional arguments, `certificate` and `privateKey`, and `CertificateConfig::fromContents()` take the credentials as bytes (see [signing](07-signing.md#credentials-held-in-memory)); its debug and JSON output gains the two keys |
+| `CheckReadinessAction::handle($remote)` | Unchanged; `handle($remote, $config)` checks another configuration |
 
 The service provider now binds `Psr\Clock\ClockInterface` to a Carbon factory
 in `Atlantic/Cape_Verde` and the `Support\Catalogs` singleton. An application
@@ -429,6 +436,13 @@ the official name in PHP too.
   `PrepareEventAction` number, sign and package a document or event without
   sending it (see [packaging](08-packaging.md#preparation)); a number they reserve
   stays consumed when a later step fails.
+
+- Platform access tokens are cached under a new key that adds the OAuth issuer
+  URL, `transmitter.tax_id` and `environment` to the client ID, emitter and
+  scopes. Tokens cached before the upgrade are not found, and each emitter
+  renews its token once on its next request.
+- `EfaturaManager::withConfig()` now also builds the platform token provider
+  from the configuration it is given instead of the container binding.
 
 ## Documentation paths
 

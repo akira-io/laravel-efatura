@@ -12,11 +12,18 @@ document type (DN-SEQ, p.34), restarts at 1 every year since 2022 (DN-FY1,
 p.34), and treats (NIF, year, LED, type, number) as unique (ID-UK2, p.33). The
 series is not part of the scope and not part of the IUD.
 
+The package also keys each counter by repository (`Environment`: production,
+homologation or test). Documents issued in test or homologation never consume
+production numbers, so a company that moves to production starts at 1 there
+without gaps.
+
 `Sequence\SequenceScope` holds that key: the emitter NIF (never the
-transmitter's), the year, the LED code and the `DocumentType`.
-`SequenceScope::forDocument($document)` reads them from a validated document:
+transmitter's), the year, the LED code, the `DocumentType` and the
+`Environment`. `SequenceScope::forDocument(DocumentData $document, Environment
+$environment)` reads the first four from a validated document:
 `emitter.taxId.value`, the year of `header.issueDate` in Cabo Verde time,
-`header.ledCode` and `type()`. An invoice issued at `00:30 UTC` on 1 January is
+`header.ledCode` and `type()`. `key()` joins them as
+`environment:nif:year:led:type`, for instance `1:100200300:2026:1:1`. An invoice issued at `00:30 UTC` on 1 January is
 still numbered in the previous year, because it was issued on 31 December in
 Cabo Verde. A scope built by hand with a NIF that is not a Cabo Verde NIF, a
 year outside 2021 to 2099 or a LED outside 1 to 99999 fails with
@@ -46,6 +53,28 @@ The counter is an unsigned big integer. A reservation that would go past
 999 999 999 (`Fiscal::MAX_DOCUMENT_NUMBER`, the `stDocumentNumber` bound) fails
 with `SequenceException` `sequence.exhausted`, and the transaction rolls back,
 so the stored value stays at 999 999 999.
+
+## Continuing a numbering
+
+`SequenceStore::continueAfter(SequenceScope $scope, int $number): void` sets the
+last number used in a scope, so the next reservation returns `$number + 1`. Use
+it once, before the first document, to carry on the numbering of the system the
+package replaces. It runs like `next()`: one short transaction that writes the
+scope row before reading it, refused inside a transaction of its connection
+(`sequence.inside_transaction`).
+
+The table remembers the number last set this way (`seeded_number`). Until the
+scope reserves a number after it, `continueAfter()` accepts any number in range,
+so a mistyped seed is corrected by calling it again. Once a number has been
+reserved, the counter is locked: the number it already holds changes nothing, so
+a retried setup is safe; a lower one fails with `SequenceException`
+`sequence.lowered` (`currentNumber` and `number` in `context`), because it would
+hand out numbers already issued; a higher one fails with `sequence.already_used`
+(same `context`), because skipping ahead would leave a gap in a numbering that
+has to be continuous. A number below 0 or above 999 999 999 fails with
+`sequence.out_of_range`. Exceptions of
+the store carry the scope as `environment`, `emitterTaxId`, `fiscalYear`,
+`ledCode` and `documentTypeCode` in `context`.
 
 ### Contention and outages
 
@@ -105,15 +134,59 @@ php artisan vendor:publish --tag=efatura-migrations
 `database/migrations` unless a migration with that name is already there. The
 migration reads `efatura.database.connection` and
 `efatura.database.sequences_table` when it runs, so set them first. The table
-has `emitter_tax_id` (`char(9)`), `fiscal_year`, `led_code`,
-`document_type_code`, `current_number` (default 0) and timestamps, with the
-four scope columns as its primary key. Then run `php artisan migrate`.
+has `environment` (the repository code), `emitter_tax_id` (`char(9)`),
+`fiscal_year`, `led_code`, `document_type_code`, `current_number` and
+`seeded_number` (both default 0) and timestamps, with the five scope columns as its primary key. Then run `php artisan migrate`.
 
 Rolling the migration back drops the table only while it is empty. A table that
 still holds counters makes the rollback fail with `DefinitionException`
 (`definition.sequences_in_use`) and stays as it is, because dropping it would
 restart every scope at 1 and hand out numbers already issued. Drop it by hand
 when the counters are no longer needed.
+
+### Upgrading an older table
+
+A table created before counters were kept per repository has no `environment`
+and no `seeded_number` column; `vendor:publish` skips the migration already there, every reservation
+fails with `sequence.unavailable`, and readiness reports
+`readiness.sequences_table_outdated`. Never drop and recreate it: the counters
+would restart at 1. Move them into a new table instead, in a migration of the
+application, giving the existing rows the repository code they were issued
+against (1 production, 2 homologation, 3 test):
+
+```php
+$schema = Schema::connection(config('efatura.database.connection'));
+$table  = config('efatura.database.sequences_table');
+$schema->rename($table, $table . '_previous');
+
+$schema->create($table, function (Blueprint $table): void {
+    $table->unsignedTinyInteger('environment');
+    $table->char('emitter_tax_id', 9);
+    $table->unsignedSmallInteger('fiscal_year');
+    $table->unsignedInteger('led_code');
+    $table->unsignedSmallInteger('document_type_code');
+    $table->unsignedBigInteger('current_number')->default(0);
+    $table->unsignedBigInteger('seeded_number')->default(0);
+    $table->timestamps();
+    $table->primary(['environment', 'emitter_tax_id', 'fiscal_year', 'led_code', 'document_type_code']);
+});
+
+$database = DB::connection(config('efatura.database.connection'));
+$database->table($table)->insertUsing(
+    ['environment', 'emitter_tax_id', 'fiscal_year', 'led_code', 'document_type_code', 'current_number', 'created_at', 'updated_at'],
+    $database->table($table . '_previous')
+        ->selectRaw('1, emitter_tax_id, fiscal_year, led_code, document_type_code, current_number, created_at, updated_at'),
+);
+
+$schema->drop($table . '_previous');
+```
+
+The copied counters keep `seeded_number` at 0, so every counter above 0 stays
+locked, including one seeded before the upgrade that has not issued yet; seed
+those again only by editing `seeded_number` to match `current_number` first. Run it with no issuance in flight. A table that already has
+`environment` only needs the `seeded_number` column added with default 0. An
+application with few scopes can instead create the new table and seed each scope
+with `continueAfter()`.
 
 ## Gaps, UDN and resuming
 
@@ -157,7 +230,7 @@ the platform does not hold it.
 ## Tests
 
 `Sequence\InMemorySequenceStore` implements the contract in memory with the same
-scope and exhaustion rules, plus `current()` and `continueAfter()` to set up a
+scope, exhaustion and continuation rules, plus `current()` to read a
 counter. Bind it in a test container:
 
 ```php

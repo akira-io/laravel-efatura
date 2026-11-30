@@ -9,12 +9,10 @@ use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodParameterRector;
 use Rector\DeadCode\Rector\Property\RemoveUnusedPrivatePropertyRector;
 use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
-use Rector\Php83\Rector\ClassMethod\AddOverrideAttributeToOverriddenMethodsRector;
 use Rector\Renaming\Rector\Name\RenameClassRector;
-use Rector\Set\ValueObject\LevelSetList;
 use Rector\Set\ValueObject\SetList;
-use Rector\TypeDeclaration\Rector\StmtsAwareInterface\DeclareStrictTypesRector;
 use RectorLaravel\Rector\ArrayDimFetch\EnvVariableToEnvHelperRector;
+use RectorLaravel\Rector\FuncCall\UnlinkFuncCallToFileFacadeDeleteRector;
 use RectorLaravel\Set\LaravelSetList;
 
 return RectorConfig::configure()
@@ -33,24 +31,22 @@ return RectorConfig::configure()
         ],
         RemoveUnusedPrivateMethodParameterRector::class,
         RemoveUnusedPrivatePropertyRector::class,
-        StringClassNameToClassConstantRector::class => [__DIR__ . '/src/Transport/FailureClassifier.php'],
-        InlineIsAInstanceOfRector::class            => [__DIR__ . '/src/Transport/FailureClassifier.php'],
+        StringClassNameToClassConstantRector::class   => [__DIR__ . '/src/Transport/FailureClassifier.php'],
+        InlineIsAInstanceOfRector::class              => [__DIR__ . '/src/Transport/FailureClassifier.php'],
+        UnlinkFuncCallToFileFacadeDeleteRector::class => [__DIR__ . '/src'],
     ])
     ->withComposerBased(laravel: true)
+    ->withPhpSets()
     ->withSets([
-        LevelSetList::UP_TO_PHP_85,
         SetList::CODE_QUALITY,
         SetList::CODING_STYLE,
         SetList::DEAD_CODE,
-        SetList::EARLY_RETURN,
         SetList::PRIVATIZATION,
         SetList::TYPE_DECLARATION,
         LaravelSetList::LARAVEL_CODE_QUALITY,
         LaravelSetList::LARAVEL_ELOQUENT_MAGIC_METHOD_TO_QUERY_BUILDER,
     ])
     ->withRules([
-        DeclareStrictTypesRector::class,
         ClassPropertyAssignToConstructorPromotionRector::class,
-        AddOverrideAttributeToOverriddenMethodsRector::class,
     ])
     ->withParallel();

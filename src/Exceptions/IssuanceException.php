@@ -22,7 +22,7 @@ final class IssuanceException extends EfaturaException
     public static function abortedBeforeSubmission(PreparedDocument|PreparedEvent $prepared, Throwable $previous): self
     {
         $context = $prepared instanceof PreparedDocument
-            ? new NumberedDocument($prepared->document, $prepared->iud, $prepared->allocated)->context()
+            ? new NumberedDocument($prepared->document, $prepared->iud, $prepared->allocated, $prepared->archive->repository)->context()
             : ['eventId' => $prepared->eventId, 'eventTypeCode' => $prepared->event->eventType->value];
 
         return new self('issuance.aborted_before_submission', $context, $previous);

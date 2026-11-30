@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Akira\Efatura\Tests\Support\Guides;
+use Illuminate\Support\Facades\File;
 
 it('numbers the guides in reading order from the index', function (): void {
     $names = Guides::names();
@@ -49,6 +50,6 @@ it('reports a link to a missing guide or heading as broken', function (): void {
     try {
         expect(Guides::brokenLinks($probe))->toBe([basename($probe) . ' -> missing.md', basename($probe) . ' -> #absent']);
     } finally {
-        unlink($probe);
+        File::delete($probe);
     }
 });

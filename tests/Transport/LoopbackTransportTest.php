@@ -8,6 +8,7 @@ use Akira\Efatura\Tests\Support\LoopbackServer;
 use Akira\Efatura\Tests\Support\TransportFixtures as T;
 use Akira\Efatura\Transport\TransportExchange;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 
 function loopbackFailure(Closure $send): TransportFailure
@@ -71,6 +72,6 @@ it('keeps the response limit when the application sets its own sink', function (
             ->and(filesize($sink))->toBe(0);
     } finally {
         $server->stop();
-        unlink($sink);
+        File::delete($sink);
     }
 });

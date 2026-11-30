@@ -21,7 +21,7 @@ it('redacts raw configuration from every captured exception argument', function 
             default   => $value,
         });
 
-        expect(fn (): mixed => (new LoadEfaturaConfig($repository))())->toThrow(function (ConfigurationException $exception): void {
+        expect(fn (): mixed => new LoadEfaturaConfig($repository)())->toThrow(function (ConfigurationException $exception): void {
             $arguments = ExceptionTrace::packageArguments($exception);
             $dump      = print_r($arguments, true);
 

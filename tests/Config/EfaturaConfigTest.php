@@ -57,7 +57,7 @@ it('resolves the default transport settings for each HTTP client', function (str
 ]);
 
 it('boots with the published configuration and no operation credentials', function (): void {
-    $config = (new LoadEfaturaConfig(resolve('config')))();
+    $config = new LoadEfaturaConfig(resolve('config'))();
 
     expect($config->emitter)->toBeNull()
         ->and($config->transmitter->middlewareKey())->toBeNull()
@@ -181,7 +181,7 @@ it('inherits the queue name of an explicitly selected queue connection', functio
         'efatura'     => ['emitter' => null, 'queue' => ['connection' => 'redis', 'queue' => null], 'http' => ['middleware' => ['timeout_seconds' => null]]],
     ]);
 
-    expect((new LoadEfaturaConfig($repository))()->queue->queue)->toBe('priority');
+    expect(new LoadEfaturaConfig($repository)()->queue->queue)->toBe('priority');
 });
 
 it('leaves the queue name empty when the inherited host connection declares none', function (): void {
@@ -192,7 +192,7 @@ it('leaves the queue name empty when the inherited host connection declares none
         'efatura'     => ['emitter' => null, 'queue' => ['connection' => null, 'queue' => null], 'http' => ['middleware' => ['timeout_seconds' => null]]],
     ]);
 
-    expect((new LoadEfaturaConfig($repository))()->queue->queue)->toBeNull();
+    expect(new LoadEfaturaConfig($repository)()->queue->queue)->toBeNull();
 });
 
 it('observes repository overrides made before each load', function (): void {

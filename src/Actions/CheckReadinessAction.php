@@ -18,10 +18,10 @@ final readonly class CheckReadinessAction
 {
     public function __construct(private Container $container, private LocalChecks $local, private RemoteChecks $remote) {}
 
-    public function handle(bool $remote = false): ReadinessReport
+    public function handle(bool $remote = false, ?EfaturaConfig $issuer = null): ReadinessReport
     {
         try {
-            $config = $this->container->make(EfaturaConfig::class);
+            $config = $issuer ?? $this->container->make(EfaturaConfig::class);
         } catch (Throwable $throwable) {
             return new ReadinessReport([
                 ReadinessResult::failure(ReadinessCheck::Configuration, $throwable),
@@ -38,7 +38,9 @@ final readonly class CheckReadinessAction
             ...$this->attempt(ReadinessCheck::Certificate, fn (): array => $this->local->certificate($config)),
             ...$this->attempt(ReadinessCheck::Sequences, fn (): array => $this->local->sequences($config)),
             ...$this->attempt(ReadinessCheck::Environment, fn (): array => $this->local->environment($config)),
-            ...($remote ? $this->attempt(ReadinessCheck::Endpoint, fn (): array => $this->remote->run($config)) : $this->remoteSkipped()),
+            ...($remote
+                ? $this->attempt(ReadinessCheck::Endpoint, fn (): array => $this->remote->run($config, $issuer instanceof EfaturaConfig))
+                : $this->remoteSkipped()),
         ]);
     }
 

@@ -7,8 +7,10 @@ namespace Akira\Efatura\Sequence;
 use Akira\Efatura\Configuration\DatabaseConfig;
 use Akira\Efatura\Contracts\SequenceStore;
 use Akira\Efatura\Exceptions\SequenceException;
+use Closure;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\ConnectionResolverInterface;
+use Illuminate\Database\Query\Builder;
 use PDOException;
 use Psr\Clock\ClockInterface;
 
@@ -24,33 +26,71 @@ final readonly class DatabaseSequenceStore implements SequenceStore
 
     public function next(SequenceScope $scope): int
     {
+        return $this->atomically($scope, function (ConnectionInterface $connection) use ($scope): int {
+            $this->claim($connection, $scope)->increment('current_number');
+
+            return $scope->allocated($this->counter($connection, $scope, 'current_number'));
+        });
+    }
+
+    public function continueAfter(SequenceScope $scope, int $number): void
+    {
+        $this->atomically($scope, function (ConnectionInterface $connection) use ($scope, $number): int {
+            $row     = $this->claim($connection, $scope);
+            $current = $this->counter($connection, $scope, 'current_number');
+            if ($scope->continues($current, $this->counter($connection, $scope, 'seeded_number'), $number)) {
+                $row->update(['current_number' => $number, 'seeded_number' => $number]);
+            }
+
+            return $number;
+        });
+    }
+
+    /**
+     * @param Closure(ConnectionInterface): int $work
+     */
+    private function atomically(SequenceScope $scope, Closure $work): int
+    {
         $connection = $this->connections->connection($this->config->connection);
         if ($connection->transactionLevel() > 0) {
             throw SequenceException::insideTransaction($scope);
         }
 
         try {
-            return $connection->transaction(fn (): int => $this->reserve($connection, $scope), self::ATTEMPTS);
+            return $connection->transaction(static fn (): int => $work($connection), self::ATTEMPTS);
         } catch (PDOException $pdoException) {
             throw SequenceException::unavailable($scope, $pdoException);
         }
     }
 
-    private function reserve(ConnectionInterface $connection, SequenceScope $scope): int
+    private function claim(ConnectionInterface $connection, SequenceScope $scope): Builder
     {
-        $key = [
+        $now   = $this->clock->now();
+        $table = $connection->table($this->config->sequencesTable);
+        $table->clone()->insertOrIgnore([...$this->key($scope), 'current_number' => 0, 'created_at' => $now, 'updated_at' => $now]);
+        $table->clone()->where($this->key($scope))->update(['updated_at' => $now]);
+
+        return $table->where($this->key($scope));
+    }
+
+    private function counter(ConnectionInterface $connection, SequenceScope $scope, string $column): int
+    {
+        $number = $connection->table($this->config->sequencesTable)->where($this->key($scope))->value($column);
+
+        return is_numeric($number) ? (int) $number : throw SequenceException::unavailable($scope);
+    }
+
+    /**
+     * @return array<string, int|string>
+     */
+    private function key(SequenceScope $scope): array
+    {
+        return [
+            'environment'        => $scope->environment->code(),
             'emitter_tax_id'     => $scope->emitterTaxId,
             'fiscal_year'        => $scope->year,
             'led_code'           => $scope->ledCode,
             'document_type_code' => $scope->documentType->code(),
         ];
-        $now = $this->clock->now();
-
-        $connection->table($this->config->sequencesTable)->insertOrIgnore([...$key, 'current_number' => 0, 'created_at' => $now, 'updated_at' => $now]);
-        $connection->table($this->config->sequencesTable)->where($key)->increment('current_number', 1, ['updated_at' => $now]);
-
-        $number = $connection->table($this->config->sequencesTable)->where($key)->value('current_number');
-
-        return $scope->allocated(is_numeric($number) ? (int) $number : throw SequenceException::unavailable($scope));
     }
 }

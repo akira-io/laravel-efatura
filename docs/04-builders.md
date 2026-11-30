@@ -142,7 +142,9 @@ with Laravel validation errors. Each new builder begins with the manager's
 immutable configuration, which remains unchanged by previous drafts.
 
 For multiple issuers, use complete `emitter()` overrides on each builder or
-`$manager->withConfig($typedConfig)`. The latter returns a new manager. An event
+`$manager->withConfig($typedConfig)`. The latter returns a new manager. To
+prepare, sign, send and store as well, use `Efatura::forIssuer($typedConfig)`
+(see [issuance](10-issuance.md#several-issuers-in-one-process)). An event
 inherits only the configured emitter tax ID and can replace it with `emitter()`;
 its explicit number range owns its LED.
 

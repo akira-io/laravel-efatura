@@ -18,13 +18,15 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create($this->table(), function (Blueprint $table): void {
+            $table->unsignedTinyInteger('environment');
             $table->char('emitter_tax_id', 9);
             $table->unsignedSmallInteger('fiscal_year');
             $table->unsignedInteger('led_code');
             $table->unsignedSmallInteger('document_type_code');
             $table->unsignedBigInteger('current_number')->default(0);
+            $table->unsignedBigInteger('seeded_number')->default(0);
             $table->timestamps();
-            $table->primary(['emitter_tax_id', 'fiscal_year', 'led_code', 'document_type_code']);
+            $table->primary(['environment', 'emitter_tax_id', 'fiscal_year', 'led_code', 'document_type_code']);
         });
     }
 

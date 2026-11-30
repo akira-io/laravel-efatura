@@ -13,6 +13,7 @@ use Akira\Efatura\Tests\Support\SchemaFixtures;
 use Akira\Efatura\Xml\LibxmlSchemaValidator;
 use Akira\Efatura\Xml\SafeXmlParser;
 use Akira\Efatura\Xml\SchemaViolation;
+use Illuminate\Support\Facades\File;
 
 beforeEach(function (): void {
     $this->schemas = new SchemaFixtures;
@@ -72,7 +73,7 @@ it('rejects malformed xml without echoing it', function (string $xml, array $mes
 })->with([
     'empty'            => ['', []],
     'unclosed'         => ['<Dfe><Item>', ['Premature end of data in tag Item line 1']],
-    'undefined entity' => ['<Dfe>&secret;</Dfe>', ['Entity \'…\'']],
+    'undefined entity' => ['<Dfe>&secret;</Dfe>', ["Entity \x27…\x27"]],
     'unquoted value'   => ['<Dfe a=secret/>', ['AttValue: "…"', 'attributes construct error', "Couldn\x27t find end of Start Tag Dfe line 1"]],
 ]);
 
@@ -183,7 +184,7 @@ it('reports a bundled schema that cannot be loaded as an artifact failure', func
 
 it('refuses to validate when the bundled entry schema is missing', function (): void {
     $this->schemas->custom(['schemas/entry.xsd' => '<x:schema xmlns:x="http://www.w3.org/2001/XMLSchema"/>']);
-    unlink($this->schemas->root . '/schemas/entry.xsd');
+    File::delete($this->schemas->root . '/schemas/entry.xsd');
 
     expect(fn () => $this->schemas->validator()->validate(X::fixture(DocumentType::Invoice)))
         ->toThrow(OfficialArtifactException::class, 'artifacts.missing_or_unreadable');

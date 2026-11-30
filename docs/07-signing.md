@@ -52,6 +52,36 @@ whose `field` and message name only the configuration key
 OpenSSL message. The OpenSSL error queue is emptied before and after each
 operation.
 
+### Credentials held in memory
+
+An application that keeps the credentials encrypted elsewhere (one company per
+row, in a database or an object store) decrypts them in memory and passes the
+bytes, so nothing is written to a disk:
+
+```php
+use Akira\Efatura\Configuration\CertificateConfig;
+
+$certificates = CertificateConfig::fromContents(
+    certificate: $certificatePem,  // PEM certificate, or the PKCS#12 bundle
+    privateKey: $privateKeyPem,    // PEM key; null with a PKCS#12 bundle
+    passphrase: $passphrase,       // null when the key is not encrypted
+    caBundlePath: null,            // optional bundle on $disk
+    disk: 'local',                 // read only for the CA bundle
+);
+```
+
+The constructor takes the same two values as its last arguments,
+`certificate` and `privateKey`. The bytes follow the rules of the files: the
+format is told apart by content, a `file://` reference fails with
+`certificate.invalid`, an empty value with `certificate.unreadable`, a PEM
+certificate without a key with `certificate.missing` and a PKCS#12 bundle with
+a key with `certificate.invalid`. Giving a certificate or a key both as bytes
+and as a path fails with `ConfigurationException`
+(`configuration.ambiguous_source`). The bytes are kept like the passphrase:
+`certificate()` and `privateKey()` return them, `var_dump()` and
+`json_encode()` show `[redacted]`, and `serialize()` throws. The CA bundle is
+still read from the disk when `caBundlePath` is set.
+
 ### ICP-CV and the CA bundle
 
 In repository 1 (production) the authority only accepts certificates issued

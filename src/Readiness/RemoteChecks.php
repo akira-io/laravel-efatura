@@ -36,7 +36,7 @@ final readonly class RemoteChecks
     /**
      * @return list<ReadinessResult>
      */
-    public function run(EfaturaConfig $config): array
+    public function run(EfaturaConfig $config, bool $isolated = false): array
     {
         $client = $config->driver === TransportDriver::Platform ? $config->http->platform : $config->http->middleware;
         $base   = $client->baseUrl ?? throw DefinitionException::transportEndpoint();
@@ -47,7 +47,7 @@ final readonly class RemoteChecks
             return [
                 ReadinessResult::failure(ReadinessCheck::Endpoint, $this->failures->classify($connectionException, null)),
                 ReadinessResult::skipped(ReadinessCheck::Clock, true),
-                $this->credentials($config),
+                $this->credentials($config, $isolated),
             ];
         }
 
@@ -59,7 +59,7 @@ final readonly class RemoteChecks
         return [
             $endpoint,
             $this->clock($response),
-            $this->credentials($config),
+            $this->credentials($config, $isolated),
         ];
     }
 
@@ -85,14 +85,14 @@ final readonly class RemoteChecks
         };
     }
 
-    private function credentials(EfaturaConfig $config): ReadinessResult
+    private function credentials(EfaturaConfig $config, bool $isolated): ReadinessResult
     {
         if ($config->driver === TransportDriver::Middleware) {
             return ReadinessResult::skipped(ReadinessCheck::Credentials, false);
         }
 
         try {
-            $this->tokens->provider()->token((string) $config->emitter?->taxId, [OAuthScope::DfeCreate]);
+            $this->tokens->provider($isolated ? $config : null)->token((string) $config->emitter?->taxId, [OAuthScope::DfeCreate]);
         } catch (Throwable $throwable) {
             return ReadinessResult::failure(ReadinessCheck::Credentials, $throwable);
         }

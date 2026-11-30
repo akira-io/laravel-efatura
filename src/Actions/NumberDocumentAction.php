@@ -25,7 +25,7 @@ final readonly class NumberDocumentAction
             throw self::mismatch();
         }
 
-        $numbered = $allocated ? $validated->withDocumentNumber($this->sequences->next(SequenceScope::forDocument($validated))) : $validated;
+        $numbered = $allocated ? $validated->withDocumentNumber($this->sequences->next(SequenceScope::forDocument($validated, $repository))) : $validated;
         $built    = $this->buildIud->handle(IudData::from([
             'repositoryCode'   => $repository,
             'issueDate'        => $numbered->header->issueDate,
@@ -40,7 +40,7 @@ final readonly class NumberDocumentAction
             throw self::mismatch();
         }
 
-        return new NumberedDocument($numbered, $built, $allocated);
+        return new NumberedDocument($numbered, $built, $allocated, $repository);
     }
 
     private static function mismatch(): ValidationException
