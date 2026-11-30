@@ -226,6 +226,7 @@ results block the report; warnings do not. See [Readiness](11-readiness.md).
 | Code | Status | Meaning | Fix |
 | --- | --- | --- | --- |
 | `readiness.sequences_table_missing` | Failed | The sequences table does not exist on the configured connection | Run `php artisan efatura:install` to publish the migration, set `EFATURA_DATABASE_CONNECTION` and `EFATURA_SEQUENCES_TABLE`, then `php artisan migrate` |
+| `readiness.sequences_table_outdated` | Failed | The sequences table has no `environment` column: it was created before counters were kept per repository | Upgrade it as [sequences](06-sequences.md#upgrading-a-table-without-environment) shows; never drop and recreate a table that holds counters |
 | `readiness.unexpected_failure` | Failed | An exception from outside the package, such as an unknown database connection | Check the connection named by `EFATURA_DATABASE_CONNECTION` and the database itself |
 | `readiness.skipped` | Skipped | The check did not run, usually because the configuration failed to load; a required skipped check blocks | Fix the configuration code reported in the same report |
 | `readiness.clock_skew` | Warning or Failed | The local clock differs from the `Date` of the endpoint by more than 5 minutes (warning) or one hour (failed) | Synchronize the server clock (NTP) |

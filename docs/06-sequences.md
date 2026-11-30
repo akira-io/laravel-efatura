@@ -142,6 +142,43 @@ still holds counters makes the rollback fail with `DefinitionException`
 restart every scope at 1 and hand out numbers already issued. Drop it by hand
 when the counters are no longer needed.
 
+### Upgrading a table without `environment`
+
+A table created before counters were kept per repository has no `environment`
+column; `vendor:publish` skips the migration already there, every reservation
+fails with `sequence.unavailable`, and readiness reports
+`readiness.sequences_table_outdated`. Never drop and recreate it: the counters
+would restart at 1. Move them into a new table instead, in a migration of the
+application, giving the existing rows the repository code they were issued
+against (1 production, 2 homologation, 3 test):
+
+```php
+Schema::rename('efatura_sequences', 'efatura_sequences_previous');
+
+Schema::create('efatura_sequences', function (Blueprint $table): void {
+    $table->unsignedTinyInteger('environment');
+    $table->char('emitter_tax_id', 9);
+    $table->unsignedSmallInteger('fiscal_year');
+    $table->unsignedInteger('led_code');
+    $table->unsignedSmallInteger('document_type_code');
+    $table->unsignedBigInteger('current_number')->default(0);
+    $table->timestamps();
+    $table->primary(['environment', 'emitter_tax_id', 'fiscal_year', 'led_code', 'document_type_code']);
+});
+
+DB::table('efatura_sequences')->insertUsing(
+    ['environment', 'emitter_tax_id', 'fiscal_year', 'led_code', 'document_type_code', 'current_number', 'created_at', 'updated_at'],
+    DB::table('efatura_sequences_previous')->selectRaw('1, emitter_tax_id, fiscal_year, led_code, document_type_code, current_number, created_at, updated_at'),
+);
+
+Schema::drop('efatura_sequences_previous');
+```
+
+Run it with no issuance in flight, on the connection and table named by
+`efatura.database.connection` and `efatura.database.sequences_table`. An
+application with few scopes can instead create the new table and seed each scope
+with `continueAfter()`.
+
 ## Gaps, UDN and resuming
 
 A reserved number is consumed. `PrepareDocumentAction` loads the signing
