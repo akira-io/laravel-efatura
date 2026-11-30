@@ -49,7 +49,7 @@ it('accepts five decimal amount and three decimal percentage discounts through b
 ]);
 
 it('accepts an exemption reason from the catalog', function (): void {
-    expect((new TaxData(TaxType::NotApplicable, taxExemptionReasonCode: '1'))->taxExemptionReasonCode)->toBe('1');
+    expect(new TaxData(TaxType::NotApplicable, taxExemptionReasonCode: '1')->taxExemptionReasonCode)->toBe('1');
 });
 
 it('accepts a typed stamp tax code with a minimal amount', function (): void {
@@ -101,14 +101,14 @@ it('limits line taxes to two entries', function (): void {
 it('accepts a reference with a single tax', function (): void {
     $tax = new TaxData(TaxType::ValueAddedTax, taxPercentage: BigDecimal::of('15'));
 
-    expect((new ReferenceData(taxes: [$tax]))->taxes)->toBe([$tax]);
+    expect(new ReferenceData(taxes: [$tax])->taxes)->toBe([$tax]);
 });
 
 it('accepts the official IUD shape with an optional old document flag', function (): void {
     $iud = 'CV1261002123456789' . str_repeat('0', 26) . '2';
 
-    expect((new FiscalDocumentData($iud, false))->value)->toBe($iud)
-        ->and((new FiscalDocumentData($iud))->isOldDocument)->toBeNull();
+    expect(new FiscalDocumentData($iud, false)->value)->toBe($iud)
+        ->and(new FiscalDocumentData($iud)->isOldDocument)->toBeNull();
 });
 
 it('rejects the old document flag on an official IUD', function (): void {
@@ -138,7 +138,7 @@ it('accepts the highest LED code on a contingency', function (): void {
 });
 
 it('keeps extension content as text', function (): void {
-    expect((new ExtraFieldData('CustomNote', '<child>text</child>', 'urn:example:custom'))->value)->toBe('<child>text</child>');
+    expect(new ExtraFieldData('CustomNote', '<child>text</child>', 'urn:example:custom')->value)->toBe('<child>text</child>');
 });
 
 it('reserves official element names', function (string $name): void {

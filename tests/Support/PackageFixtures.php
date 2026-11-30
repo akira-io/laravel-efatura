@@ -19,6 +19,7 @@ use Akira\Efatura\Tests\Support\SignatureFixtures as S;
 use Akira\Efatura\Tests\Support\XmlFixtures as X;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Support\Facades\File;
 use ZipArchive;
 
 final class PackageFixtures
@@ -125,7 +126,7 @@ final class PackageFixtures
         }
 
         $archive->close();
-        unlink($path);
+        File::delete($path);
 
         return $entries;
     }

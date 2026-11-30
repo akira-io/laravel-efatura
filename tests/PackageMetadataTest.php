@@ -38,7 +38,7 @@ it('retains the package runtime and development tools', function (): void {
         'pestphp/pest'        => '^5.0',
         'laravel/pint'        => '^1.32',
         'larastan/larastan'   => '^3.10',
-        'rector/rector'       => '^2.4',
+        'rector/rector'       => '^2.9.2',
         'peckphp/peck'        => '^0.3.0',
     ]);
 });

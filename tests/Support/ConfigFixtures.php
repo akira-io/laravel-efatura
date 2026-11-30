@@ -15,7 +15,7 @@ final class ConfigFixtures
      */
     public static function load(array $overrides = []): EfaturaConfig
     {
-        return (new LoadEfaturaConfig(self::hostRepository($overrides)))();
+        return new LoadEfaturaConfig(self::hostRepository($overrides))();
     }
 
     /**

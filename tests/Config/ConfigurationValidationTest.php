@@ -93,7 +93,7 @@ it('ignores an invalid host default that every package setting overrides', funct
         'queue'   => ['connection' => 'sync'],
     ]);
 
-    expect((new LoadEfaturaConfig($repository))()->storage->disk)->toBe('local');
+    expect(new LoadEfaturaConfig($repository)()->storage->disk)->toBe('local');
 });
 
 it('rejects missing required host defaults with their original field path', function (): void {
@@ -107,5 +107,5 @@ it('converts a configured LED to its integer header value', function (int|string
     $repository = resolve('config');
     $repository->set('efatura.emitter.led', $configured);
 
-    expect((new LoadEfaturaConfig($repository))()->emitter->led)->toBe($led);
+    expect(new LoadEfaturaConfig($repository)()->emitter->led)->toBe($led);
 })->with([['1', 1], ['99999', 99999], [' 5 ', 5], [22, 22], [99999, 99999]]);
