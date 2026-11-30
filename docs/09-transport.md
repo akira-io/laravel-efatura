@@ -166,8 +166,8 @@ issuer host only, checked again every time it is read from the cache), posts
 access token encrypted with the application key in `efatura.cache.store`, under a
 key hashed from client, NIF and scopes, for `expires_in` minus 60 seconds.
 
-A taxpayer has one refresh token whatever the scopes, so a store that supports
-locks serializes every renewal of the same client and NIF; the refresh token and
+A taxpayer has one refresh token whatever the scopes, client or environment, so
+a store that supports locks serializes every renewal for the same emitter NIF; the refresh token and
 the cache are read again inside the lock. A renewal waits for the lock as long as
 the platform `timeout_seconds` plus `connect_timeout_seconds`, and the lock lives
 10 seconds longer than that, so it never expires under a renewal still waiting
